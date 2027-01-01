@@ -128,6 +128,11 @@ dialog.ci-panel {
 .ci-panel .ci-warning {
     color: inherit;
 }
+.ci-rule-editor :is(input, textarea)::placeholder {
+    color: inherit;
+    opacity: 0.6;
+    font-style: normal;
+}
 dialog.ci-editor {
     width: min(520px, 94vw);
 }

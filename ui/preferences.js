@@ -1,7 +1,17 @@
 import { el, button, row } from './dom.js';
 
+const examples = {
+    label: '例如：和前任暧昧',
+    category: '例如：感情关系（留空默认「自定义」）',
+    hints: '旧情复燃\n藕断丝连',
+    definition: '例如：和玩家确定关系后，仍主动和前任调情或约会。',
+    exclusions: '例如：只是归还物品、聊工作，或明确拒绝了前任。',
+    subject: '例如：玩家的恋爱对象',
+    time: '例如：与玩家正式交往后',
+};
+
 export function editRule(parent, original, submit) {
-    const box = el('dialog', '', 'ci-panel ci-editor');
+    const box = el('dialog', '', 'ci-panel ci-editor ci-rule-editor');
     const fields = {};
     box.append(
         el('h3', '自定义雷点'),
@@ -9,7 +19,7 @@ export function editRule(parent, original, submit) {
     );
     for (const [key, title] of Object.entries({
         label: '名称 *',
-        category: '分类 *',
+        category: '分类',
         hints: '匹配词或判断标准至少填一项 · 每行一个，最多 20 个',
         definition: '判断标准',
         exclusions: '例外',
@@ -17,10 +27,8 @@ export function editRule(parent, original, submit) {
         time: '时间范围',
     })) {
         const input = el(['hints', 'definition', 'exclusions'].includes(key) ? 'textarea' : 'input');
-        input.value =
-            key === 'hints'
-                ? (original?.hints.join('\n') ?? '')
-                : (original?.[key] ?? (key === 'category' ? '自定义' : ''));
+        input.placeholder = examples[key];
+        input.value = key === 'hints' ? (original?.hints.join('\n') ?? '') : (original?.[key] ?? '');
         fields[key] = input;
         const wrapper = el('label', title);
         wrapper.append(input);
@@ -34,6 +42,7 @@ export function editRule(parent, original, submit) {
                     const rule = Object.fromEntries(
                         Object.entries(fields).map(([k, v]) => [k, v.value.trim()]),
                     );
+                    rule.category ||= '自定义';
                     rule.id = original?.id ?? 'custom-' + Date.now();
                     rule.hints = rule.hints
                         .split(/\n/)
