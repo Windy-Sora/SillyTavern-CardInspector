@@ -4,13 +4,17 @@ import { verdictFor } from './assessment.js';
 export const allowances = {
     harem: '玩家中心的后宫',
     allFemale: '允许全女世界背景',
-    playerHistory: '「有过亲密经历」豁免与玩家本人的经历',
+    playerHistory: '仅涉及玩家本人',
     friendship: '女角色间的非恋爱亲近',
     independent: '无承诺冲突的女性间独立恋爱',
     open: '已获明确同意的开放关系',
 };
+// Retain the legacy key for saved profiles and report labels. T063 now always excludes the player.
+export const selectableAllowances = Object.fromEntries(
+    Object.entries(allowances).filter(([key]) => key !== 'playerHistory'),
+);
 export function enabled(policy) {
-    return Object.keys(allowances).some((k) => policy?.[k] === true);
+    return Object.keys(selectableAllowances).some((k) => policy?.[k] === true);
 }
 export function readPolicy(raw) {
     if (raw != null && (typeof raw !== 'object' || Array.isArray(raw))) throw Error('豁免设置格式无效');
@@ -33,7 +37,6 @@ function exception(hit, policy) {
     const text = hit.fragment.text.slice(hit.start, hit.end);
     if (
         hit.rule.id === 'T063' &&
-        policy?.playerHistory &&
         hit.support.length === 1 &&
         hit.start === 0 &&
         hit.end === hit.fragment.text.length &&

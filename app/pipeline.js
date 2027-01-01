@@ -1,3 +1,4 @@
+import { deepPlan, deepAnalysis } from './insights.js';
 import { decisionPlan, decisionAnalysis } from './decision.js';
 import { isDecision } from '../domain/decision.js';
 import { coveragePlan, coverageAnalysis } from './coverage.js';
@@ -12,7 +13,8 @@ import { assess } from '../domain/assessment.js';
 const limits = { quick: 6, standard: 12, hybrid: 12, intensive: 24, extreme: 48 };
 export function analysisPlan(report, mode) {
     if (isDecision(mode)) return decisionPlan(report, mode);
-    if (mode === 'coverage' || mode === 'focused') return coveragePlan(report, mode === 'focused');
+    if (mode === 'focused') return deepPlan(report);
+    if (mode === 'coverage') return coveragePlan(report);
     if (!Object.hasOwn(limits, mode)) throw Error('未知分析模式');
     const intensive = ['intensive', 'extreme'].includes(mode);
     const groups = partition(report.index, intensive);
@@ -76,6 +78,8 @@ export async function analyze({
 }) {
     if (isDecision(plan.mode))
         return decisionAnalysis({ report, plan, route, rules, signal, policy, progress, timeout });
+    if (plan.mode === 'focused' && plan.audit)
+        return deepAnalysis({ report, plan, route, rules, signal, policy, progress, timeout });
     if (['coverage', 'focused'].includes(plan.mode))
         return coverageAnalysis({ report, plan, route, rules, signal, policy, progress, timeout });
     const { index } = report;

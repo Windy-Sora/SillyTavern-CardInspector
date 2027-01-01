@@ -63,6 +63,7 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                         repair: '补查回执与引用',
                         oneshot: '全量一次提交',
                         overview: '全量核查',
+                        insights: '整理玩法与雷点影响',
                         fill: '补查未验证项',
                         quick: '快速检查',
                         blind: '独立查漏',

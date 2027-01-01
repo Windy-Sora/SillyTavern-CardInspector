@@ -8,6 +8,19 @@ import { applyPolicy } from '../domain/policy.js';
 import { setTag } from '../domain/tags.js';
 
 const ids = (rules) => rules.map((r) => r.id).sort();
+test('the intimacy preset scopes partners consistently across old player history settings', () => {
+    const lib = loadLibrary();
+    const item = lib.items.find((i) => i.id === 'intimacy');
+    item.profile.name = '有亲密经历';
+    lib.selected = ['intimacy'];
+    for (const playerHistory of [false, true]) {
+        lib.overrides = { playerHistory };
+        const saved = validateLibrary(lib);
+        assert.equal(saved.items.find((i) => i.id === 'intimacy').profile.name, original('intimacy').profile.name);
+        const rule = compose(saved).rules.find((r) => r.id === 'T063');
+        assert.match(rule.definition, /玩家本人.*相对该角色为异性.*姐妹亲情.*同性.*pending/);
+    }
+});
 function custom(id, text = '模拟风险') {
     const item = original('ntr');
     item.id = id;

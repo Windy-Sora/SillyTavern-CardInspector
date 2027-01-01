@@ -100,6 +100,7 @@ export async function coverageAnalysis({
     progress = () => {},
     policy,
     timeout = 240000,
+    brief,
 }) {
     const { units } = plan,
         meter = budget(plan),
@@ -142,6 +143,7 @@ export async function coverageAnalysis({
                 : focused
                   ? focusedMessages(material, targets, rules, repair, !!second, taskGuidance)
                   : coverageMessages(material, targets, rules, repair);
+        if (first && focused && brief) messages[0].content += brief.instruction;
         const reply = await ask(messages, first ? 'overview' : second ? 'review' : 'fill', targets);
         if (!first) {
             for (const t of targets) {
@@ -152,6 +154,7 @@ export async function coverageAnalysis({
         if (!second) {
             const response = accept(reply, targets, rules, done, repair, focused);
             if (focused && first) {
+                brief?.collect(response?.notes, repair.spans);
                 try {
                     verdict = auditVerdict(response, repair, rules);
                     globalHits.push(...verdict.findings);

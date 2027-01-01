@@ -1,5 +1,5 @@
 import { editWaivers } from './waivers.js';
-import { allowances } from '../domain/policy.js';
+import { selectableAllowances as allowances } from '../domain/policy.js';
 import { activeRules } from '../domain/profiles.js';
 import { compose } from '../domain/compose.js';
 import { resetLayout, place } from '../domain/library.js';

@@ -2,7 +2,7 @@ import { helpButton } from './help.js';
 import { editWaivers } from './waivers.js';
 import { levels, explanations } from '../domain/rating.js';
 import { tagPicker } from './tag-picker.js';
-import { allowances } from '../domain/policy.js';
+import { selectableAllowances as allowances } from '../domain/policy.js';
 import { editRule } from './preferences.js';
 import { activeRules, validateProfile } from '../domain/profiles.js';
 import { el, button, row, label, check, select } from './dom.js';
@@ -43,7 +43,7 @@ export function editPreset(root, item, commit, back, exportOne) {
     allow.append(
         el(
             'small',
-            '与玩家的经历豁免只适用于「有过亲密经历」。对象不明仍待核。开启任一豁免会同时检查出轨和第三者插足。',
+            '亲密关系只查玩家以外的异性，家人和朋友间的普通亲近不算。开启任一豁免会同时检查出轨和第三者插足。',
         ),
     );
     allow.append(

@@ -1,3 +1,4 @@
+import { insightView } from './insights.js';
 import { helpButton } from './help.js';
 import { levels } from '../domain/rating.js';
 import { allowances } from '../domain/policy.js';
@@ -278,6 +279,7 @@ export function summary(
         hero.append(el('small', '宽松模式保留可选分支和待核线索，未计入评级。'));
     hero.append(el('small', (onlyLikes ? '' : levels[strictness] + ' · ') + scopeNote(result)));
     root.replaceChildren(hero);
+    if (result.insights) root.append(insightView(result.insights, at));
     if (result.errors.length) root.append(el('p', result.errors.join(' · '), 'ci-warning'));
     const list = el('div', '', 'ci-findings');
     let n = 0;
@@ -356,6 +358,9 @@ export function consent(root, title, plan, signal) {
                                       '，单次补查最多 ' +
                                       plan.fill +
                                       ' Token。补查包含关联内容，可能产生额外费用，仅本次授权。' +
+                                      (plan.audit
+                                          ? '最后用笔记、相关片段和后台关联生成玩法与影响解析，最多追加一次，已计入上限。'
+                                          : '') +
                                       (plan.extra
                                           ? '标签初筛后对最多 ' +
                                             plan.reviewLimit +

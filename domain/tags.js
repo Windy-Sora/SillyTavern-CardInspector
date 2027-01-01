@@ -124,12 +124,9 @@ export function compileTags(profile, existing, catalog, guarded) {
             severity: choice === 'like' ? 'info' : choice,
             definition: tag.meaning,
         };
-        if (key === 'T064') rule.definition += '。' + tag.boundary + '。';
+        if (key === 'T063' || key === 'T064') rule.definition += '。' + tag.boundary + '。';
         if (choice === 'like') rule.positive = true;
-        if (key === 'T063' && !rule.positive && profile.allowances?.playerHistory) {
-            rule.definition +=
-                '。逐段区分对象，仅豁免明确与玩家本人（{{user}}）的经历。若同时涉及其他人，仍须报告并引用与其他人的经历。确有经历但对象不明时标为pending，不因提及玩家而豁免。';
-        }
+
         if (key === 'briefHistory') {
             const { subject, time, count, window } = profile.history;
             rule.definition += [subject, time, count ? '至少 ' + count + ' 位不同对象' : '', window]

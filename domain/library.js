@@ -7,7 +7,7 @@ const defaults = [
     ['betrayal', '出轨背叛', ['T041', 'T042', 'T045', 'T046']],
     ['hidden', '隐藏牛线', ['T051', 'T052', 'T053', 'T235']],
     ['history', '感情史丰富', ['T064', 'T065']],
-    ['intimacy', '有亲密经历', ['T063']],
+    ['intimacy', '与其他异性有过亲密关系', ['T063']],
     ['partners', '多人关系', ['multiple', 'parallel']],
     ['gift', '送女', ['T056']],
     ['past', '有前任', ['T062']],
@@ -53,6 +53,8 @@ export function validateLibrary({ version, items, selected, overrides = {} }) {
     if (version !== 9 || !Array.isArray(items) || items.length > 100 || !Array.isArray(selected))
         throw Error('方案库无效或超过 100 项');
     const clean = items.map(validEntry);
+    const intimacy = clean.find((i) => i.id === 'intimacy');
+    if (intimacy?.profile.name === '有亲密经历') intimacy.profile.name = original('intimacy').profile.name;
     const ids = new Set(clean.map((i) => i.id));
     if (
         ids.size !== clean.length ||
