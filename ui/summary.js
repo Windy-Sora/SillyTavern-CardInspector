@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { levels } from '../domain/rating.js';
 import { allowances } from '../domain/policy.js';
 import { el, button, row } from './dom.js';
@@ -261,7 +262,7 @@ export function summary(
     const hero = el('div', '', 'ci-verdict ci-' + tone);
     const heading = el('h3', title);
     heading.tabIndex = -1;
-    hero.append(heading);
+    hero.append(row(heading, helpButton('report')));
     if (onlyLikes) hero.append(el('div', '本次只查喜好，未进行避雷判断。'));
     if (events.length) {
         const labels = new Set(result.findings.map((h) => h.rule.id));
@@ -300,7 +301,7 @@ export function summary(
     );
     root.append(info, tools);
     heading.focus({ preventScroll: true });
-    const dialog = root.closest('dialog');
+    const dialog = root.closest('.ci-main-scroll, dialog');
     if (dialog) dialog.scrollTop = 0;
 }
 export function consent(root, title, plan, signal) {

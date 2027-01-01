@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { bookSelection } from '../domain/book-selection.js';
 import { riskBar } from './relationship-plans.js';
 import { checkpoints } from '../app/checkpoints.js';
@@ -14,8 +15,8 @@ import { button, el, row, select, check, label, search } from './dom.js';
 const showMoreTools = false;
 
 export function openPanel({ reader, settings, models, revisionReader, download, importer }) {
-    const dialog = el('dialog', '', 'ci-panel');
-    const body = el('div');
+    const dialog = el('dialog', '', 'ci-panel ci-main');
+    const body = el('div', '', 'ci-main-scroll');
     const header = el('header');
     const content = el('div');
     let state, selected, job;
@@ -25,8 +26,10 @@ export function openPanel({ reader, settings, models, revisionReader, download, 
     const resolve = () => models.resolve(config.choice, config.model);
     const close = () => dialog.close();
     header.append(row(el('strong', 'CardInspector  /  角色卡避雷'), button('关闭', close)));
-    body.append(content);
-    dialog.append(header, body);
+    body.append(header, content);
+    const foot = el('div', '', 'ci-help-footer');
+    foot.append(helpButton());
+    dialog.append(body, foot);
     document.body.append(dialog);
     dialog.onclose = () => {
         job?.abort();

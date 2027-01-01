@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { builtins, connectionTitle, connectionName } from '../domain/connections.js';
 import { providers } from '../domain/providers.js';
 import { button, el, row, select, search } from './dom.js';
@@ -158,7 +159,7 @@ export function connection(root, models, config, signal) {
                 }
             });
             dialog.replaceChildren(
-                row(el('strong', '我的连接'), button('完成', close)),
+                row(el('strong', '我的连接'), helpButton('connections'), button('完成', close)),
                 row(
                     button('＋ 添加连接', () => edit(), 'ci-primary'),
                     test,

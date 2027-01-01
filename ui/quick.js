@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { editWaivers } from './waivers.js';
 import { levels, explanations } from '../domain/rating.js';
 import { tagPicker } from './tag-picker.js';
@@ -162,7 +163,7 @@ export function editPreset(root, item, commit, back, exportOne) {
         }
     }
     root.replaceChildren(
-        row(el('strong', '编辑雷点组合'), label('放到主界面', visible)),
+        row(el('strong', '编辑雷点组合'), helpButton('risks'), label('放到主界面', visible)),
         row(name, description),
         picker,
         tools,
@@ -176,5 +177,5 @@ export function editPreset(root, item, commit, back, exportOne) {
         ),
     );
     root.lastElementChild.classList.add('ci-save');
-    root.closest('dialog')?.scrollTo(0, 0);
+    root.closest('.ci-main-scroll, dialog')?.scrollTo(0, 0);
 }

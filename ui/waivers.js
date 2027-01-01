@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { activeRules, validateProfile } from '../domain/profiles.js';
 import { el, row, button, check, label, select } from './dom.js';
 
@@ -109,7 +110,7 @@ export function editWaivers(parent, items, apply) {
         'ci-primary',
     );
     dialog.append(
-        el('strong', '自定义豁免'),
+        row(el('strong', '自定义豁免'), helpButton('waivers')),
         row(el('span', '所属按钮'), picker),
         el(
             'small',

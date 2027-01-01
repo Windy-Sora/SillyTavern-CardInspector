@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { providers, gateways, transport, endpoint } from '../domain/providers.js';
 import { probe } from '../app/probe.js';
 import { el, button, row, select } from './dom.js';
@@ -31,7 +32,7 @@ export function editConnection(dialog, models, item, outer, saved, cancel) {
     status.setAttribute('role', 'status');
     const cancelButton = button('取消', cancelEdit);
     dialog.replaceChildren(
-        row(el('strong', item ? '编辑连接' : '添加连接'), cancelButton),
+        row(el('strong', item ? '编辑连接' : '添加连接'), helpButton('connections'), cancelButton),
         field('供应商', source),
         body,
         status,

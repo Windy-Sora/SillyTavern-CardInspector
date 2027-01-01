@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { el, button, row } from './dom.js';
 
 const examples = {
@@ -14,7 +15,7 @@ export function editRule(parent, original, submit) {
     const box = el('dialog', '', 'ci-panel ci-editor ci-rule-editor');
     const fields = {};
     box.append(
-        el('h3', '自定义雷点'),
+        row(el('h3', '自定义雷点'), helpButton('rules')),
         el('p', '本地仅匹配字面词。语义复核时会将判断标准、例外、对象和时间一并发送给模型。'),
     );
     for (const [key, title] of Object.entries({

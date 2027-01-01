@@ -1,3 +1,4 @@
+import { helpButton } from './help.js';
 import { snapshotProfile } from '../domain/compose.js';
 import { createProfile, activeRules } from '../domain/profiles.js';
 import { isBuiltin, original, place, newId, uniqueName, resetLayout } from '../domain/library.js';
@@ -249,7 +250,7 @@ export function manageLibrary(root, initial, save, back) {
         updateBatch();
         renderList();
         root.replaceChildren(
-            row(el('strong', '管理雷点按钮'), button('完成', back, 'ci-primary')),
+            row(el('strong', '管理雷点按钮'), helpButton('plans'), button('完成', back, 'ci-primary')),
             row(
                 button('＋ 新建方案', () =>
                     edit({ id: newId(), profile: createProfile('', 4), description: '', visible: true }),
@@ -286,5 +287,5 @@ export function manageLibrary(root, initial, save, back) {
         list.scrollTop = scroll;
     }
     draw();
-    root.closest('dialog')?.scrollTo(0, 0);
+    root.closest('.ci-main-scroll, dialog')?.scrollTo(0, 0);
 }

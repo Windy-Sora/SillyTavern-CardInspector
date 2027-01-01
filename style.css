@@ -642,3 +642,110 @@ dialog.ci-choice {
     font-size: 14px;
     margin-bottom: 5px;
 }
+
+dialog.ci-main[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.ci-main-scroll {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.ci-main-scroll > header strong {
+    font-size: clamp(14px, 4vw, 18px);
+}
+.ci-panel .ci-help-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 8px;
+}
+.ci-help > .ci-row strong:focus {
+    outline: none;
+}
+.ci-panel .ci-help-button,
+.ci-panel .ci-help-shortcut {
+    padding: 4px 9px;
+    font-size: 14px;
+    border-radius: 20px;
+}
+.ci-panel .ci-help-shortcut {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    flex: none;
+}
+dialog.ci-help[open] {
+    display: flex;
+    flex-direction: column;
+    width: min(560px, 95vw);
+    height: min(790px, 90dvh);
+    overflow: hidden;
+}
+.ci-help > .ci-row {
+    margin-top: 0;
+}
+.ci-help > input[type='search'] {
+    flex: none;
+    width: 100%;
+    margin: 0 0 12px;
+}
+.ci-help .ci-help-list {
+    position: relative;
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    scrollbar-width: thin;
+}
+.ci-help .ci-help-list details {
+    padding: 0;
+    margin: 0;
+}
+.ci-help .ci-help-list summary {
+    display: flex;
+    align-items: center;
+    padding: 13px 6px;
+    gap: 12px;
+    font-size: 15px;
+}
+.ci-help .ci-help-list summary::-webkit-details-marker {
+    display: none;
+}
+.ci-help summary span {
+    font-size: 12px;
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+}
+.ci-help summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(45deg);
+    margin: 0 5px 4px auto;
+}
+.ci-help details[open] summary::after {
+    transform: rotate(225deg);
+    margin-bottom: -3px;
+}
+.ci-help .ci-help-article {
+    padding: 0 8px 8px;
+    font-size: 14px;
+    line-height: 1.65;
+}
+.ci-help .ci-help-article > div {
+    margin-bottom: 12px;
+}
+.ci-help .ci-help-example {
+    white-space: pre-line;
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    border-radius: 8px;
+    padding: 10px 14px;
+}
+.ci-help .ci-help-link {
+    font-size: 13px;
+    padding: 5px 8px;
+}
