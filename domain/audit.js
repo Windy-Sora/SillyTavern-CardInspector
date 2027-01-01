@@ -1,5 +1,5 @@
 import { decisionMessages, decisionFindings } from './decision.js';
-import { fullCoverage } from './oneshot.js';
+import { fullCoverage, readFullResponse } from './oneshot.js';
 import { branchGuidance } from './focus.js';
 
 export const taskGuidance =
@@ -73,7 +73,7 @@ export async function repairRules(segments, rules, ask) {
     const reply = await ask(messages);
     const c = reply?.choices?.[0];
     if (c?.finish_reason !== 'stop' || c.message?.refusal) throw Error('标签补查未完成');
-    const response = JSON.parse(c.message.content);
+    const response = readFullResponse(JSON.parse(c.message.content));
     const evidence = decisionFindings(packet, rules, 'oneshot', response.hits);
     if (!fullCoverage(packet.items, rules, response)) throw Error('标签补查回执无效');
     return evidence;
@@ -82,7 +82,7 @@ export async function repairRules(segments, rules, ask) {
 // Preserve the global verdict for the same cited event. A second reading can
 // resolve a pending claim or add another event, never erase cross-book context.
 export function auditEvidence(globalHits, rows) {
-    const key = (h) => JSON.stringify([h.rule.id, h.ref, h.start, h.end]);
+    const key = (h) => JSON.stringify([h.rule.id, h.ref, h.start, h.end, h.impact]);
     const global = new Map(globalHits.map((h) => [key(h), h]));
     const local = [];
     for (const row of rows)

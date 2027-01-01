@@ -257,7 +257,7 @@ export async function coverageAnalysis({
     const hits = [],
         seen = new Set();
     for (const h of auditEvidence(globalHits, done.values())) {
-        const key = JSON.stringify([h.rule.id, h.ref, h.start, h.end, h.state, h.scope]);
+        const key = JSON.stringify([h.rule.id, h.ref, h.start, h.end, h.state, h.scope, h.impact]);
         if (!seen.has(key)) {
             seen.add(key);
             hits.push(h);

@@ -1,3 +1,4 @@
+import { readRanges } from './dimensions.js';
 import { readWaivers } from './waivers.js';
 import { levels as strictnessLevels } from './rating.js';
 import { compileTags, readTags, tags } from './tags.js';
@@ -125,9 +126,10 @@ export function validateProfile(input) {
         );
         result.preferences[id] = { enabled: pref.enabled, severity: pref.severity };
     }
-    if (input.waivers !== undefined) {
+    if (input.waivers !== undefined || input.ranges !== undefined) {
         const known = new Set([...catalog.map((r) => r.id), ...tags.map((t) => t.id), ...ids]);
-        result.waivers = readWaivers(input.waivers, known);
+        if (input.waivers !== undefined) result.waivers = readWaivers(input.waivers, known);
+        if (input.ranges !== undefined) result.ranges = readRanges(input.ranges, known);
     }
     return enforceGuards(result);
 }
@@ -165,7 +167,10 @@ export function activeRules(profile) {
             }
             return rule;
         });
-    return compileTags(profile, existing, catalog, enabled(profile.allowances));
+    return compileTags(profile, existing, catalog, enabled(profile.allowances)).map((rule) => {
+        const ranges = profile.ranges?.[rule.id];
+        return ranges && !rule.positive ? { ...rule, ranges } : rule;
+    });
 }
 
 export function readSettings(raw) {

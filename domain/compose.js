@@ -1,3 +1,4 @@
+import { mergeRanges } from './dimensions.js';
 import { attachConditions, conditionsFor } from './waivers.js';
 import { legacyTag, setTag, tagName } from './tags.js';
 import { activeRules, createProfile, validateProfile } from './profiles.js';
@@ -44,9 +45,13 @@ export function compose({ items, selected, overrides = {} }) {
             const prev = combined.get(key);
             const winner =
                 !prev || strength.indexOf(rule.severity) > strength.indexOf(prev.severity) ? rule : prev;
+            const ranges = mergeRanges(prev, rule);
+            const scoped = { ...winner };
+            if (ranges) scoped.ranges = ranges;
+            else delete scoped.ranges;
             combined.set(
                 key,
-                attachConditions(winner, [...(prev?.exceptions ?? []), ...conditionsFor(p, rule.id)]),
+                attachConditions(scoped, [...(prev?.exceptions ?? []), ...conditionsFor(p, rule.id)]),
             );
         }
     }
@@ -71,6 +76,7 @@ export function snapshotProfile(state, name) {
     p.allowances = policy;
     for (const rule of rules) {
         const { id, severity } = rule;
+        if (rule.ranges) (p.ranges ??= {})[id] = rule.ranges;
         for (const text of rule.exceptions ?? []) (p.waivers ??= []).push({ rule: id, text, enabled: true });
         if (id.startsWith('custom-')) {
             p.custom.push(rule);

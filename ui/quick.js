@@ -1,3 +1,4 @@
+import { editRanges } from './dimensions.js';
 import { helpButton } from './help.js';
 import { editWaivers } from './waivers.js';
 import { levels, explanations } from '../domain/rating.js';
@@ -122,6 +123,7 @@ export function editPreset(root, item, commit, back, exportOne) {
                         if (!confirm('从当前草稿删除这条规则？')) return;
                         p.custom.splice(p.custom.indexOf(r), 1);
                         delete p.preferences[r.id];
+                        if (p.ranges) delete p.ranges[r.id];
                         if (p.waivers) {
                             p.waivers = p.waivers.filter((w) => w.rule !== r.id);
                             waiverCount.textContent = '自定义 ' + p.waivers.length + ' 条';
@@ -148,6 +150,15 @@ export function editPreset(root, item, commit, back, exportOne) {
         action.setAttribute('aria-expanded', 'false');
         tools.append(action);
     });
+    tools.append(
+        button('检查范围', () =>
+            editRanges(root, [{ profile: p }], ([updated]) => {
+                if (updated.profile.ranges) p.ranges = updated.profile.ranges;
+                else delete p.ranges;
+                rebuild();
+            }),
+        ),
+    );
     const advanced = el('details');
     advanced.append(el('summary', '判定严格度 · ' + levels[p.strictness]), row(strictness, explanation));
     strictness.addEventListener('change', () => {

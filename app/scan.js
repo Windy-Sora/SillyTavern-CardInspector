@@ -1,3 +1,4 @@
+import { bookCopies } from '../domain/book-copies.js';
 import { missingInput } from './inspection-input.js';
 import { sourceIndex } from '../domain/source-index.js';
 import { extract } from '../domain/sources.js';
@@ -20,8 +21,10 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
         gaps: [],
         texts: [],
     };
+    const booksSeen = selection.indexed ? bookCopies() : null;
     const detect = detector(rules);
     let hintsFull = false;
+    let visited = 0;
     const { avatar, embedded, books } = selection;
     const queue = [
         { kind: 'card', id: avatar },
@@ -50,6 +53,7 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
         const result = extract(
             { kind, id, data, version },
             selection.deep === true || selection.indexed === true,
+            booksSeen?.beginBook(),
         );
         if (!result.fragments.length) source.gaps.push('无可扫描文本');
         source.gaps.push(...new Set(result.gaps));
@@ -57,8 +61,10 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
         report.notes.push(...result.notes);
         report.entries += result.entries;
         for (const fragment of result.fragments) {
-            if (report.fragments % 40 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+            if (visited++ % 40 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
             signal.throwIfAborted();
+            source.count++;
+            if (booksSeen?.duplicates.has(fragment)) continue;
             // The local hint budget never controls the source cursor.
             if (!hintsFull) {
                 for (const hit of detect(fragment)) {
@@ -70,10 +76,13 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
                     report.hits.push(hit);
                 }
             }
-            source.count++;
             report.texts.push(fragment);
             report.fragments++;
         }
+    }
+    if (booksSeen?.count) {
+        report.copies = booksSeen.copies;
+        report.notes.push('已合并 ' + booksSeen.count + ' 条跨书副本，保留各来源位置。');
     }
     return finish(report, selection, card);
 }

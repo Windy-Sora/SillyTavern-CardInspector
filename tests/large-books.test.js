@@ -157,3 +157,105 @@ test('an actually oversized one-shot packet never reaches the provider', async (
     assert.equal(sent.length, 0);
     assert.match(result.errors.join(), /字符上限/);
 });
+
+const embeddedEntry = {
+    id: 30,
+    enabled: true,
+    keys: ['档案'],
+    secondary_keys: ['相册'],
+    content: '记录每次整理底片的结果。',
+    use_regex: true,
+    position: 'after_char',
+    insertion_order: 42,
+    extensions: {
+        position: 4,
+        probability: 80,
+        useProbability: true,
+        prevent_recursion: true,
+        triggers: ['normal'],
+    },
+};
+const externalEntry = {
+    uid: 30,
+    key: ['档案'],
+    keysecondary: ['相册'],
+    content: embeddedEntry.content,
+    disable: false,
+    position: 4,
+    order: 42,
+    probability: 80,
+    useProbability: true,
+    preventRecursion: true,
+    triggers: ['normal'],
+    extensions: { ...embeddedEntry.extensions },
+};
+function mirrors(mode, entry = externalEntry, extra = []) {
+    const card = {
+        description: '旧相馆',
+        character_book: { entries: [embeddedEntry] },
+        extensions: {
+            RubyAnalyzer: {
+                activePresetId: 'a',
+                presets: [{ id: 'a', tasks: [{ enabled: true, promptKey: '档案' }] }],
+            },
+        },
+    };
+    return scan(
+        { card: () => card, book: () => ({ entries: [entry, ...extra] }) },
+        { avatar: 'x', books: ['private-book'], embedded: true, indexed: true, mode },
+        rules,
+        signal,
+    );
+}
+for (const mode of ['avoid', 'oneshot', 'focused']) {
+    test(mode + ' sends a mirrored book once and retains its Ruby prompt and local locations', async () => {
+        const report = await mirrors(mode);
+        const body = report.texts.find((f) => f.path.endsWith('/content'));
+        assert.equal(report.copies.get(body)[0].path, '/entries/0/content');
+        assert.equal(report.deep.ruby.tasks[0].prompts.length, 1);
+        assert.deepEqual(report.deep.ruby.gaps, []);
+        const { sent, result } = await run(mode, report);
+        assert.equal(sent[0].filter((m) => m.id.startsWith('E')).length, 1);
+        assert.doesNotMatch(JSON.stringify(sent), /private-book/);
+        assert.ok(result.complete);
+    });
+}
+test('same UID cannot merge changed text, gates, extension state or Ruby references', async () => {
+    for (const change of [
+        { content: '改过的正文' },
+        { disable: true },
+        { probability: 30 },
+        { key: ['不同任务'] },
+        { keysecondary: [] },
+        { constant: true },
+        { triggers: [] },
+        { use_regex: false },
+        { extensions: { ...externalEntry.extensions, other: true } },
+    ]) {
+        const report = await mirrors('focused', { ...externalEntry, ...change });
+        assert.equal(report.copies, undefined, JSON.stringify(change));
+        assert.equal(analysisPlan(report, 'focused').units.filter((u) => u.kind === 'entry').length, 2);
+    }
+});
+test('preserve repeated entries within a book and genuine Ruby ambiguity', async () => {
+    const report = await mirrors('focused', externalEntry, [{ ...externalEntry, uid: 31 }]);
+    assert.equal(report.deep.ruby.tasks[0].prompts.length, 2);
+    assert.ok(report.deep.ruby.gaps.some((g) => g.includes('同键')));
+});
+
+test('key aliases and omitted defaults merge before the deep entry limit', async () => {
+    const entries = book(320);
+    const report = await scan(
+        {
+            card: () => ({ description: '校园', character_book: { entries } }),
+            book: () => ({
+                entries: entries.map(({ id, keys, content }) => ({ uid: id, key: keys, content })),
+            }),
+        },
+        { avatar: 'x', books: ['private'], embedded: true, indexed: true, mode: 'focused' },
+        rules,
+        signal,
+    );
+    assert.equal(report.entries, 640);
+    assert.equal(analysisPlan(report, 'focused').units.filter((u) => u.kind === 'entry').length, 320);
+});

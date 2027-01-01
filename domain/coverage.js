@@ -182,8 +182,8 @@ export function validateRow(unit, row, rules, repair, focused = false) {
     const addressed = new Set(),
         dismissed = [];
     const hits = items.flatMap((item) => {
-        if (!Array.isArray(item) || ![4, 5].includes(item.length)) throw Error('命中格式错误');
-        const [rule, state, quote, scope, summary] = item;
+        if (!Array.isArray(item) || ![4, 5, 6].includes(item.length)) throw Error('命中格式错误');
+        const [rule, state, quote, scope, summary, impact] = item;
         if (!['other', 'all_female', 'player_group'].includes(scope)) throw Error('范围错误');
         const fact = quote === '' ? primary : locate(quote);
         if (state === 'excluded') {
@@ -194,7 +194,7 @@ export function validateRow(unit, row, rules, repair, focused = false) {
             return [];
         }
         addressed.add(rule);
-        return decisions([{ rule, state, refs: [0], scope, summary }], { facts: [fact] }, rules);
+        return decisions([{ rule, state, refs: [0], scope, summary, impact }], { facts: [fact] }, rules);
     });
     if (unit.data.checks.some((id) => !addressed.has(id))) throw Error('线索未核实');
     return { type, hits, dismissed, anchor: primary.span };

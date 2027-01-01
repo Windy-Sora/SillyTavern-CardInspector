@@ -15,7 +15,7 @@ const fields = [
     'tags',
 ];
 
-export function extract({ kind, id, data, version }, deep = false) {
+export function extract({ kind, id, data, version }, deep = false, onEntry) {
     const fragments = [],
         notes = [],
         degraded = [],
@@ -52,6 +52,7 @@ export function extract({ kind, id, data, version }, deep = false) {
                     continue;
                 }
                 entries++;
+                const first = fragments.length;
                 const meta = {
                     uid: String(item.uid ?? item.id ?? key),
                     disabled: item.disable === true || item.enabled === false,
@@ -79,6 +80,7 @@ export function extract({ kind, id, data, version }, deep = false) {
                         meta,
                     );
                 }
+                onEntry?.(item, fragments.slice(first));
             }
         if (!entries) gaps.push('空书或条目不可用');
     }

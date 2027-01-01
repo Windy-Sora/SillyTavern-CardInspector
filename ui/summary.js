@@ -1,10 +1,11 @@
+import { describeImpact } from '../domain/dimensions.js';
 import { insightView } from './insights.js';
 import { helpButton } from './help.js';
 import { levels } from '../domain/rating.js';
 import { allowances } from '../domain/policy.js';
 import { el, button, row } from './dom.js';
 import { location } from './deep.js';
-import { states, explanationsFor, groupEvidence, headline, scopeNote } from './report-model.js';
+import { states, tagRows, explanationsFor, groupEvidence, headline, scopeNote } from './report-model.js';
 const fields = {
     description: '角色描述',
     first_mes: '开场白',
@@ -40,30 +41,59 @@ function appendExplanations(parent, group) {
     }
     parent.append(fold);
 }
-function evidence(group, at, tasks, result) {
+function copyPosition(fragment, start, end) {
+    const copy = button('复制位置', async () => {
+        try {
+            await navigator.clipboard.writeText(
+                fragment.id + ' · ' + fragment.path + ' [' + start + ',' + end + ')',
+            );
+            copy.textContent = '已复制位置';
+        } catch {
+            copy.textContent = '请手动复制上方位置';
+        }
+    });
+    return copy;
+}
+
+function evidence(group, at, tasks, result, copies) {
     const hit = group[0];
     const { fragment: f, start, end } = hit;
     const box = el('details');
     const standard = f.kind === 'card' && !f.format;
     const field = standard ? fields[f.path.slice(6)] : null;
     const greeting = standard && f.path.match(/^\/data\/alternate_greetings\/(\d+)$/);
+    const places = [f, ...(copies?.get(f) ?? [])];
     const where =
         field ||
         (greeting
             ? '备选开场 ' + (Number(greeting[1]) + 1)
-            : at(f)
-                  .replace(/ \/ content$/, '')
-                  .replace(/ \/ content〔禁用〕$/, '〔禁用〕'));
+            : places
+                  .map((place) =>
+                      at(place)
+                          .replace(/ \/ content$/, '')
+                          .replace(/ \/ content〔禁用〕$/, '〔禁用〕'),
+                  )
+                  .join('、'));
     const linked = tasks.filter((t) => t.enabled && (t.prompts.includes(f) || t.inputs.includes(f)));
     const hint = linked.length ? ' · Ruby 后台引用' : '';
     const line = f.text.slice(0, start).split('\n').length;
     const card = el('article', '', 'ci-finding');
-    for (const item of group) {
-        const title = el('div', item.rule.label, 'ci-hit');
-        title.append(el('small', states[item.state]));
-        card.append(title);
+    for (const { state, labels } of tagRows(group)) {
+        const line = el('div', '', 'ci-hit');
+        line.append(el('small', states[state] ?? state));
+        for (const label of labels) line.append(el('span', label, 'ci-risk-tag'));
+        card.append(line);
     }
     card.append(el('small', where + ' · 第 ' + line + ' 行' + hint, 'ci-place'));
+    const scopes = new Set(
+        group
+            .filter((h) => h.impact)
+            .map(
+                (h) =>
+                    h.rule.label + ' · ' + describeImpact(h.impact) + (h.rangeUnknown ? ' · 范围待核' : ''),
+            ),
+    );
+    for (const text of scopes) card.append(el('div', text, 'ci-impact'));
     appendExplanations(card, group);
     const summary = el('summary', f.format ? '定位与反馈' : '依据与原文位置');
     box.className = 'ci-evidence';
@@ -73,27 +103,37 @@ function evidence(group, at, tasks, result) {
         box.replaceChildren(summary);
         if (!box.open) return;
         if (linked.length) box.append(el('p', '已启用的后台任务可能读取此处，详见「查看后台关联」。'));
+        const related = new Set();
+        const feedbackKeys = new Map();
         for (const item of group) {
             const prefix = group.length > 1 ? item.rule.label + ' · ' : '';
             if (!item.summary)
                 box.append(
                     el('p', prefix + (f.format ? '扩展中的字面线索，仅做本地检查。' : '暂无判定摘要。')),
                 );
-            for (const extra of item.support?.slice(1) ?? [])
-                box.append(
-                    el(
-                        'div',
-                        '关联依据 · ' +
-                            at(extra.fragment) +
-                            ' · 第 ' +
-                            extra.fragment.text.slice(0, extra.start).split('\n').length +
-                            ' 行',
-                    ),
-                );
-            box.append(feedback(result, item, '误报'));
+            for (const extra of item.support?.slice(1) ?? []) {
+                const lineNumber = extra.fragment.text.slice(0, extra.start).split('\n').length;
+                for (const source of [extra.fragment, ...(copies?.get(extra.fragment) ?? [])])
+                    related.add(at(source) + ' · 第 ' + lineNumber + ' 行');
+            }
+            feedbackKeys.set(item.rule.label, item);
         }
+        for (const place of related) box.append(el('div', '关联依据 · ' + place));
+        box.append(
+            row(
+                ...[...feedbackKeys].map(([label, item]) =>
+                    feedback(result, item, feedbackKeys.size > 1 ? label + '误报' : '误报'),
+                ),
+            ),
+        );
         if (f.format) return;
-        box.append(el('small', f.id + ' · ' + f.path + ' · ' + start + '–' + end));
+        for (const place of places)
+            box.append(
+                row(
+                    el('small', place.id + ' · ' + place.path + ' · ' + start + '–' + end),
+                    copyPosition(place, start, end),
+                ),
+            );
         const reveal = button('查看原文片段（可能剧透或含敏感内容）', () => {
             const text = el('pre');
             text.append(
@@ -103,15 +143,7 @@ function evidence(group, at, tasks, result) {
             );
             reveal.replaceWith(text);
         });
-        const copy = button('复制位置', async () => {
-            try {
-                await navigator.clipboard.writeText(f.id + ' · ' + f.path + ' [' + start + ',' + end + ')');
-                copy.textContent = '已复制位置';
-            } catch {
-                copy.textContent = '请手动复制上方位置';
-            }
-        });
-        box.append(row(reveal, copy));
+        box.append(row(reveal));
     };
     return card;
 }
@@ -248,9 +280,20 @@ function diagnostics(root, result, report, at, riskLabels) {
     }
     if (result.exempt?.length) {
         const section = el('details');
-        section.append(el('summary', '已豁免 ' + result.exempt.length + ' 处'));
+        section.append(el('summary', '已排除 ' + result.exempt.length + ' 处（范围或豁免）'));
         for (const h of result.exempt) {
-            section.append(el('p', h.rule.label + ' · ' + allowances[h.exception] + ' · ' + at(h.fragment)));
+            section.append(
+                el(
+                    'p',
+                    h.rule.label +
+                        ' · ' +
+                        (h.exception === 'outside'
+                            ? '范围外 · ' + describeImpact(h.impact)
+                            : allowances[h.exception]) +
+                        ' · ' +
+                        at(h.fragment),
+                ),
+            );
             appendExplanations(section, [h]);
         }
         root.append(section);
@@ -264,7 +307,7 @@ export function summary(
     { back, repair, deep, fullCheck, onlyLikes = false, riskLabels, strictness = 'standard' },
 ) {
     const at = location(report);
-    const events = groupEvidence(result.findings, strictness);
+    const events = groupEvidence(result.findings, strictness, report.copies);
     const [title, tone] = headline(result, onlyLikes, strictness);
     const hero = el('div', '', 'ci-verdict ci-' + tone);
     const heading = el('h3', title);
@@ -279,6 +322,8 @@ export function summary(
         hero.append(el('small', '宽松模式保留可选分支和待核线索，未计入评级。'));
     hero.append(el('small', (onlyLikes ? '' : levels[strictness] + ' · ') + scopeNote(result)));
     root.replaceChildren(hero);
+    const outside = result.exempt?.filter((h) => h.exception === 'outside').length;
+    if (outside) root.append(el('small', outside + ' 处不在所选范围内，可在「检查范围与用量」查看。'));
     if (result.insights) root.append(insightView(result.insights, at));
     if (result.errors.length) root.append(el('p', result.errors.join(' · '), 'ci-warning'));
     const list = el('div', '', 'ci-findings');
@@ -287,7 +332,7 @@ export function summary(
     function next() {
         more.remove();
         for (const group of events.slice(n, n + 10))
-            list.append(evidence(group, at, report.deep.ruby.tasks, result));
+            list.append(evidence(group, at, report.deep.ruby.tasks, result, report.copies));
         n += 10;
         if (n < events.length) list.append(more);
     }

@@ -8,15 +8,18 @@ function priority(hit) {
 }
 
 // One passage can explain several tags, each with its own certainty and supporting references.
-export function groupEvidence(findings, strictness) {
+export function groupEvidence(findings, strictness, copies) {
+    const originals = new Map();
+    for (const [primary, aliases] of copies ?? []) for (const alias of aliases) originals.set(alias, primary);
     const groups = new Map();
     for (const hit of [...findings].sort(
         (a, b) => riskLevel(b, strictness) - riskLevel(a, strictness) || priority(a) - priority(b),
     )) {
-        const { kind, id, path } = hit.fragment;
+        const fragment = originals.get(hit.fragment) ?? hit.fragment;
+        const { kind, id, path } = fragment;
         const key = JSON.stringify([kind, id, path, hit.start, hit.end]);
         if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(hit);
+        groups.get(key).push(fragment === hit.fragment ? hit : { ...hit, fragment });
     }
     return [...groups.values()];
 }
@@ -53,4 +56,14 @@ export function explanationsFor(group) {
         labelsByText.get(text).add(rule.label);
     }
     return Array.from(labelsByText, ([text, labels]) => ({ text, labels: [...labels] }));
+}
+
+// Render a rule once per state without losing its other explanations or references.
+export function tagRows(group) {
+    const rows = new Map();
+    for (const { state, rule } of group) {
+        if (!rows.has(state)) rows.set(state, new Set());
+        rows.get(state).add(rule.label);
+    }
+    return [...rows].map(([state, labels]) => ({ state, labels: [...labels] }));
 }

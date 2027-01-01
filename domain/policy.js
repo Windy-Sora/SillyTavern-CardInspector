@@ -1,3 +1,4 @@
+import { matchRange, readImpact } from './dimensions.js';
 import { verdictFor } from './assessment.js';
 
 // History is scoped when compiling the rule, before quick scans can stop on a match.
@@ -115,7 +116,14 @@ export function applyPolicy(result, policy) {
     for (const hit of result.findings) {
         const key = exception(hit, policy);
         if (key) exempt.push({ ...hit, exception: key });
-        else kept.push(hit);
+        else if (hit.rule.ranges) {
+            const impact = hit.impact ?? readImpact();
+            const match = matchRange(hit.rule.ranges, impact);
+            if (match === 'outside' && hit.state !== 'pending' && hit.support?.length)
+                exempt.push({ ...hit, impact, exception: 'outside' });
+            else if (match !== 'match') kept.push({ ...hit, impact, state: 'pending', rangeUnknown: true });
+            else kept.push(hit);
+        } else kept.push(hit);
     }
     return { ...result, ...verdictFor(kept, result.complete, result.limits), findings: kept, exempt };
 }

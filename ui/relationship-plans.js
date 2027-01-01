@@ -1,3 +1,4 @@
+import { editRanges } from './dimensions.js';
 import { editWaivers } from './waivers.js';
 import { selectableAllowances as allowances } from '../domain/policy.js';
 import { activeRules } from '../domain/profiles.js';
@@ -55,6 +56,15 @@ export function riskBar(get, save, manage, refresh) {
         checks.set(key, control);
         prefs.append(label(name, control));
     }
+    const rangeButton = button('检查范围', () => {
+        const state = get();
+        const items = state.items.filter((i) => state.selected.includes(i.id));
+        editRanges(section, items, (draft) => {
+            const changes = new Map(draft.map((i) => [i.id, i]));
+            save({ ...state, items: state.items.map((i) => changes.get(i.id) ?? i) });
+            sync(refresh());
+        });
+    });
     const custom = button('自定义豁免', () => {
         const state = get();
         const rank = (i) => Number(!!i.profile.waivers?.length) * 2 + Number(state.selected.includes(i.id));
@@ -95,6 +105,9 @@ export function riskBar(get, save, manage, refresh) {
             '玩家偏好与豁免条件' +
             (n ? ' · 已启用 ' + n + ' 项' : '') +
             (Object.keys(overrides).length ? ' · 已调整' : '');
+        const limited = compose(get()).rules.filter((r) => r.ranges).length;
+        rangeButton.disabled = !selected.length;
+        rangeButton.textContent = limited ? '检查范围 · ' + limited + ' 项已限定' : '检查范围';
         note.textContent = '已选 ' + selected.length + ' 项 · 点击多选，长按或右键查看说明';
     }
     function change(next, layout = false) {
@@ -127,7 +140,7 @@ export function riskBar(get, save, manage, refresh) {
     section.append(
         row(el('strong', '你不能接受哪些内容？'), reset),
         grid,
-        note,
+        row(note, rangeButton),
         button('＋ 自定义与管理雷点', manage, 'ci-manage'),
         prefs,
     );

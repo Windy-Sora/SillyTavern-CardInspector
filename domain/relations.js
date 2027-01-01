@@ -1,3 +1,4 @@
+import { readImpact } from './dimensions.js';
 import { contextFor, reachability } from './context.js';
 // Source-backed observations. Group only equal names within the same route;
 // grouping is a lookup aid, not an assertion that homonyms identify one person.
@@ -87,6 +88,7 @@ export function decisions(items, graph, rules) {
             rule,
             state,
             scope: item.scope,
+            ...(rule.ranges ? { impact: readImpact(item.impact) } : {}),
             reason: typeof item.reason === 'string' ? item.reason.slice(0, 240) : '请核对原始证据',
             support,
             ...(summary ? { summary } : {}),

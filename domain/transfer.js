@@ -12,6 +12,12 @@ export function fingerprint({ profile: p }) {
         p.strictness,
         p.allowances,
         p.history,
+        Object.entries(p.ranges ?? {})
+            .map(([id, rows]) => {
+                const custom = p.custom.find((r) => r.id === id);
+                return [custom ? customKey(custom) : id, rows];
+            })
+            .sort(),
         Object.entries(p.tags).sort(),
         catalog.map((r) => p.preferences[r.id]),
         rules,

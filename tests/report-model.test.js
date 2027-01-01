@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupEvidence, headline, scopeNote } from '../ui/report-model.js';
+import { tagRows, groupEvidence, headline, scopeNote } from '../ui/report-model.js';
 
 const sample = {
     complete: false,
@@ -39,4 +39,23 @@ test('group exact references only and rank strong findings first without mutatin
     const items = [other, pending, hit];
     assert.deepEqual(groupEvidence(items), [[hit, pending], [other]]);
     assert.equal(items[0], other);
+});
+
+test('one state label per row, preserving different judgments and removing repeated labels', () => {
+    const h = (label, state = 'confirmed') => ({ rule: { label }, state });
+    assert.deepEqual(tagRows([h('A'), h('B'), h('A'), h('A', 'pending')]), [
+        { state: 'confirmed', labels: ['A', 'B'] },
+        { state: 'pending', labels: ['A'] },
+    ]);
+});
+
+test('report folds known copies only, preserving different offsets and explanations', () => {
+    const alias = { ...hit.fragment, id: 'other' };
+    const copy = { ...hit, fragment: alias, summary: 'second' };
+    const later = { ...copy, start: 8, end: 12 };
+    const groups = groupEvidence([copy, hit, later], 'standard', new Map([[hit.fragment, [alias]]]));
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0][0].fragment, hit.fragment);
+    assert.equal(groups[0][0].summary, 'second');
+    assert.equal(copy.fragment, alias);
 });

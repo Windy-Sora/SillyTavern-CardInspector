@@ -1,16 +1,19 @@
 import { entries, presets } from './tag-data.js';
 
 export const choices = { like: '喜欢', accept: '能接受', warn: '提醒我', block: '绝对雷', ignore: '不关心' };
-export const tags = entries.map(([id, group, use, name, aliases, meaning, boundary, refs]) => ({
-    id,
-    group,
-    use,
-    name,
-    aliases,
-    meaning,
-    boundary,
-    refs,
-}));
+export const tags = entries.map(
+    ([id, group, use, name, aliases, meaning, boundary, refs, clarify = false]) => ({
+        id,
+        group,
+        use,
+        name,
+        aliases,
+        meaning,
+        boundary,
+        refs,
+        clarify,
+    }),
+);
 // All entry points share the same protection, including explicit NTR and betrayal.
 const relationshipBlocks = ['T037', 'T038', 'T041', 'T042', 'T045', 'T046'];
 export const shortcuts = presets.map((preset) =>
@@ -36,6 +39,11 @@ const legacy = {
 };
 export function tagName(id) {
     return byId.get(id)?.name;
+}
+// Resolve legacy IDs too, including checks supplied by the relationship safeguards.
+export function tagGuidance(key) {
+    const tag = byId.get(legacyTag(key) ?? key);
+    return tag?.clarify ? tag.meaning + '。' + tag.boundary + '。' : undefined;
 }
 export function searchTags(query, group = '', selected = null) {
     const terms = query.normalize('NFKC').trim().toLowerCase().split(/\s+/);
@@ -122,7 +130,7 @@ export function compileTags(profile, existing, catalog, guarded) {
             category: tag.group,
             hints: base?.hints ?? [tag.name],
             severity: choice === 'like' ? 'info' : choice,
-            definition: tag.meaning,
+            definition: tagGuidance(key) ?? tag.meaning,
         };
         if (key === 'T063' || key === 'T064') rule.definition += '。' + tag.boundary + '。';
         if (choice === 'like') rule.positive = true;
