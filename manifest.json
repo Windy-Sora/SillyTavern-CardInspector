@@ -1,0 +1,10 @@
+{
+    "display_name": "CardInspector · 角色卡避雷",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "CardInspector",
+    "version": "0.6.0"
+}

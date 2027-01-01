@@ -1,0 +1,180 @@
+import { editWaivers } from './waivers.js';
+import { levels, explanations } from '../domain/rating.js';
+import { tagPicker } from './tag-picker.js';
+import { allowances } from '../domain/policy.js';
+import { editRule } from './preferences.js';
+import { activeRules, validateProfile } from '../domain/profiles.js';
+import { el, button, row, label, check, select } from './dom.js';
+
+export function editPreset(root, item, commit, back, exportOne) {
+    const p = structuredClone(item.profile);
+    let picker = tagPicker(p);
+    const name = el('input');
+    name.placeholder = '按钮名称';
+    name.maxLength = 80;
+    name.value = p.name;
+    name.setAttribute('aria-label', '按钮名称');
+    const description = el('input');
+    description.placeholder = '方案说明（选填）';
+    description.maxLength = 500;
+    description.value = item.description;
+    description.setAttribute('aria-label', '方案说明');
+    const visible = check(item.visible);
+    const explanation = el('small', explanations[p.strictness]);
+    const strictness = select(Object.entries(levels), p.strictness, (value) => {
+        p.strictness = value;
+        explanation.textContent = explanations[value];
+    });
+    strictness.setAttribute('aria-label', '判定严格度');
+    const error = el('small');
+    error.setAttribute('role', 'status');
+    const allow = el('div');
+    for (const [key, name] of Object.entries(allowances))
+        allow.append(
+            label(
+                name,
+                check(p.allowances[key], (v) => {
+                    p.allowances[key] = v;
+                    picker.dispatchEvent(new Event('refresh'));
+                }),
+            ),
+        );
+    allow.append(
+        el(
+            'small',
+            '与玩家的经历豁免只适用于「有过亲密经历」。对象不明仍待核。开启任一豁免会同时检查出轨和第三者插足。',
+        ),
+    );
+    allow.append(
+        button('自定义豁免', () =>
+            editWaivers(root, [{ profile: p }], (_, rows) => {
+                p.waivers = rows;
+                waiverCount.textContent = '自定义 ' + rows.length + ' 条，保存方案后生效。';
+            }),
+        ),
+    );
+    const waiverCount = el('small', '自定义 ' + (p.waivers?.length ?? 0) + ' 条');
+    allow.append(waiverCount);
+    const history = el('div');
+    history.append(el('small', '短期经历标准，仅在启用对应标签时生效。'));
+    for (const [key, name] of Object.entries({
+        subject: '检查对象',
+        time: '时期',
+        count: '最少不同对象人数（可留空）',
+        window: '时间窗，如半年（可留空）',
+    })) {
+        const box = el('input');
+        box.value = p.history[key] ?? '';
+        if (key === 'count') {
+            box.type = 'number';
+            box.min = 2;
+            box.max = 9999;
+        }
+        box.oninput = () => {
+            p.history[key] = key === 'count' ? (box.value ? Number(box.value) : null) : box.value;
+        };
+        history.append(label(name, box));
+    }
+    function bind() {
+        picker.addEventListener('preset', () =>
+            allow
+                .querySelectorAll('input')
+                .forEach((box, i) => (box.checked = p.allowances[Object.keys(allowances)[i]])),
+        );
+    }
+    bind();
+    const custom = el('div');
+    function rebuild() {
+        const next = tagPicker(p);
+        picker.replaceWith(next);
+        picker = next;
+        bind();
+        listRules();
+    }
+    function edit(rule) {
+        editRule(root, rule, (updated) => {
+            const pending = structuredClone(p);
+            if (rule) pending.custom[p.custom.indexOf(rule)] = updated;
+            else {
+                pending.custom.push(updated);
+                pending.preferences[updated.id] = { enabled: true, severity: 'block' };
+            }
+            try {
+                validateProfile({ ...pending, name: 'draft' });
+            } catch {
+                alert('请检查必填项、匹配词和长度。最多 50 条自定义规则。');
+                return false;
+            }
+            Object.assign(p, pending);
+            rebuild();
+            return true;
+        });
+    }
+    function listRules() {
+        custom.replaceChildren(button('添加自写规则', () => edit()));
+        for (const r of p.custom)
+            custom.append(
+                row(
+                    el('span', r.label),
+                    button('编辑', () => edit(r)),
+                    button('删除', () => {
+                        if (!confirm('从当前草稿删除这条规则？')) return;
+                        p.custom.splice(p.custom.indexOf(r), 1);
+                        delete p.preferences[r.id];
+                        if (p.waivers) {
+                            p.waivers = p.waivers.filter((w) => w.rule !== r.id);
+                            waiverCount.textContent = '自定义 ' + p.waivers.length + ' 条';
+                        }
+                        rebuild();
+                    }),
+                ),
+            );
+    }
+    listRules();
+    const tools = el('div', '', 'ci-tools');
+    const panels = [allow, custom, history];
+    ['豁免范围', '自写规则', '经历条件'].forEach((name, i) => {
+        const pane = panels[i];
+        pane.hidden = true;
+        const action = button(name, () => {
+            const show = pane.hidden;
+            panels.forEach((item, j) => {
+                item.hidden = !(show && i === j);
+                tools.children[j].setAttribute('aria-expanded', String(!item.hidden));
+            });
+            if (show) pane.scrollIntoView({ block: 'nearest' });
+        });
+        action.setAttribute('aria-expanded', 'false');
+        tools.append(action);
+    });
+    const advanced = el('details');
+    advanced.append(el('summary', '判定严格度 · ' + levels[p.strictness]), row(strictness, explanation));
+    strictness.addEventListener('change', () => {
+        advanced.firstChild.textContent = '判定严格度 · ' + levels[p.strictness];
+    });
+    function submit(action) {
+        try {
+            const profile = validateProfile({ ...p, name: name.value });
+            if (!activeRules(profile).some((r) => !r.positive)) throw Error('请至少选择一个雷点。');
+            action({ ...item, visible: visible.checked, description: description.value.trim(), profile });
+        } catch (e) {
+            error.textContent = e.message || '请检查按钮名称和规则设置。';
+        }
+    }
+    root.replaceChildren(
+        row(el('strong', '编辑雷点组合'), label('放到主界面', visible)),
+        row(name, description),
+        picker,
+        tools,
+        ...panels,
+        advanced,
+        row(
+            error,
+            button('保存方案', () => submit(commit), 'ci-primary'),
+            button('导出', () => submit(exportOne)),
+            button('取消', back),
+        ),
+    );
+    root.lastElementChild.classList.add('ci-save');
+    root.closest('dialog')?.scrollTo(0, 0);
+}
