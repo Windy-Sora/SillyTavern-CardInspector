@@ -1,4 +1,6 @@
-import { tags, searchTags, shortcuts, setTag, legacyTag } from '../domain/tags.js';
+import { displayTag, extraLabels, groupName, ruleLabel } from './tag-display.js';
+import { tr } from './locale.js';
+import { tags, matchesTagText, searchTags, shortcuts, setTag, legacyTag } from '../domain/tags.js';
 import { copyChoices } from './playstyles.js';
 import { enabled } from '../domain/policy.js';
 import { catalog } from '../domain/profiles.js';
@@ -11,18 +13,19 @@ const common = new Set(
         248, 253, 254, 261, 274, 275, 281, 282, 289, 293,
     ].map((n) => 'T' + String(n).padStart(3, '0')),
 );
-const names = { block: '绝对雷', warn: '仅提醒' };
+
 const symbols = { block: '✓ ', warn: '! ' };
 const mapped = new Map(catalog.map((r) => [legacyTag(r.id), r.id]).filter(([key]) => key));
 
 export function tagPicker(p) {
+    const names = { block: tr('绝对雷'), warn: tr('仅提醒') };
     const root = el('div', '', 'ci-picker'),
         list = el('div', '', 'ci-taglist'),
         count = el('small');
-    const query = search('搜标签或俗称，例如 NTR、青梅竹马', () => draw(true));
-    query.setAttribute('aria-label', '搜索玩家标签');
+    const query = search(tr('搜标签或俗称，例如 NTR、青梅竹马'), () => draw(true));
+    query.setAttribute('aria-label', tr('搜索玩家标签'));
     const sections = select(
-        [['', '全部分类'], ...[...new Set(tags.map((t) => t.group))].map((k) => [k, k])],
+        [['', tr('全部分类')], ...[...new Set(tags.map((t) => t.group))].map((k) => [k, groupName(k)])],
         '',
         () => {
             view = '全部';
@@ -30,35 +33,42 @@ export function tagPicker(p) {
             draw(true);
         },
     );
-    sections.setAttribute('aria-label', '标签分类');
+    sections.setAttribute('aria-label', tr('标签分类'));
     let view = '常用';
-    const tabs = ['常用', '已选', '全部'].map((v) =>
-        button(v, () => {
+    const views = ['常用', '已选', '全部'];
+    const tabs = views.map((v) =>
+        button(tr(v), () => {
             view = v;
             sections.value = '';
             query.value = '';
             draw(true);
         }),
     );
-    const presets = select([['', '从快捷方案复制…'], ...shortcuts.map((s, i) => [i, s.name])], '', (v) => {
-        const s = shortcuts[v];
-        presets.value = '';
-        if (!s) return;
-        if (!confirm(s.description + '。替换当前内置偏好和豁免，保留自定义项。保存后生效。')) return;
-        copyChoices(p, s);
-        root.dispatchEvent(new Event('preset'));
-        view = '已选';
-        query.value = '';
-        sections.value = '';
-        draw(true);
-    });
-    presets.setAttribute('aria-label', '从快捷方案复制');
+    const presets = select(
+        [['', tr('从快捷方案复制…')], ...shortcuts.map((s, i) => [i, tr(s.name)])],
+        '',
+        (v) => {
+            const s = shortcuts[v];
+            presets.value = '';
+            if (!s) return;
+            if (!confirm(tr(s.description) + tr('。替换当前内置偏好和豁免，保留自定义项。保存后生效。')))
+                return;
+            copyChoices(p, s);
+            root.dispatchEvent(new Event('preset'));
+            view = '已选';
+            query.value = '';
+            sections.value = '';
+            draw(true);
+        },
+    );
+    presets.setAttribute('aria-label', tr('从快捷方案复制'));
 
     const extras = [...catalog.filter((r) => !legacyTag(r.id)), ...p.custom].map((r) => ({
         id: r.id,
-        name: r.label,
-        group: r.category === '自定义' ? '自定义' : '其他规则',
-        meaning: r.definition || r.label,
+        name: ruleLabel(r),
+        search: extraLabels(r),
+        group: r.category === '自定义' ? tr('自定义') : tr('其他规则'),
+        meaning: r.definition || ruleLabel(r),
         extra: true,
     }));
     function protectedTag(t) {
@@ -84,17 +94,17 @@ export function tagPicker(p) {
         box.append(
             row(
                 el('strong', t.name),
-                button('关闭', () => box.close()),
+                button(tr('关闭'), () => box.close()),
             ),
             el('p', t.meaning),
         );
         if (t.boundary) box.append(el('small', t.boundary));
-        if (protectedTag(t)) box.append(el('p', '已开启关系豁免，仍须检查出轨和第三者插足。'));
+        if (protectedTag(t)) box.append(el('p', tr('已开启关系豁免，仍须检查出轨和第三者插足。')));
         const opts = protectedTag(t) ? ['block', 'warn'] : ['block', 'warn', ''];
         const actions = row();
         function option(v) {
             const b = button(
-                names[v] ?? '不检查',
+                names[v] ?? tr('不检查'),
                 () => {
                     box.close();
                     choose(t, v);
@@ -109,9 +119,10 @@ export function tagPicker(p) {
         box.append(actions);
         if (!t.extra) {
             const more = el('details');
-            more.append(el('summary', '标签资料'));
+            more.append(el('summary', tr('标签资料')));
+            more.append(el('small', [t.id, t.alternate].filter((x) => x && x !== t.name).join(' · ')));
             if (t.aliases) more.append(el('p', t.aliases));
-            if (t.refs) more.append(el('p', 'VNDB ' + t.refs + '（~ 为近似）'));
+            if (t.refs) more.append(el('p', 'VNDB ' + t.refs + tr('（~ 为近似）')));
             box.append(more);
         }
         box.onclose = () => box.remove();
@@ -129,10 +140,10 @@ export function tagPicker(p) {
         );
         b.dataset.state = v;
         b.dataset.tag = t.id;
-        b.setAttribute('aria-label', '标签 ' + t.name);
+        b.setAttribute('aria-label', tr('标签 ') + t.name);
         b.setAttribute('aria-pressed', String(!!v));
-        b.setAttribute('aria-description', names[v] ?? '未设');
-        b.title = (names[v] ?? '未选') + ' · ' + t.meaning;
+        b.setAttribute('aria-description', names[v] ?? tr('未设'));
+        b.title = (names[v] ?? tr('未选')) + ' · ' + t.meaning;
         let timer, origin;
         function clear() {
             clearTimeout(timer);
@@ -169,10 +180,13 @@ export function tagPicker(p) {
         const y = reset ? 0 : list.scrollTop;
         const term = query.value.trim().toLowerCase();
         const selected = [...tags, ...extras].filter((t) => value(t));
-        count.textContent = '已选 ' + selected.length + ' 项';
-        tabs.forEach((b) => b.setAttribute('aria-pressed', String(!term && b.textContent === view)));
+        count.textContent = tr('已选 ') + selected.length + tr(' 项');
+        tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(!term && views[i] === view)));
         const shown = term
-            ? [...searchTags(term), ...extras.filter((t) => t.name.toLowerCase().includes(term))]
+            ? [
+                  ...searchTags(term, sections.value),
+                  ...(sections.value ? [] : extras.filter((t) => matchesTagText(term, t.search))),
+              ]
             : view === '常用'
               ? favorites
               : view === '已选'
@@ -182,7 +196,8 @@ export function tagPicker(p) {
                   : [...tags, ...extras];
         list.replaceChildren();
         const groups = new Map();
-        for (const t of shown) {
+        for (const raw of shown) {
+            const t = displayTag(raw);
             if (!groups.has(t.group)) {
                 const group = el('div', '', 'ci-chips');
                 list.append(el('small', t.group, 'ci-group'), group);
@@ -190,7 +205,8 @@ export function tagPicker(p) {
             }
             groups.get(t.group).append(chip(t));
         }
-        if (!shown.length) list.append(el('p', term ? '没找到标签，可以在下方自定义。' : '尚未选择标签。'));
+        if (!shown.length)
+            list.append(el('p', term ? tr('没找到标签，可以在下方自定义。') : tr('尚未选择标签。')));
         list.scrollTop = y;
         if (focus) list.querySelector('[data-tag="' + focus + '"]')?.focus({ preventScroll: true });
     }
@@ -198,7 +214,7 @@ export function tagPicker(p) {
         row(presets, count),
         query,
         row(...tabs, sections),
-        el('small', '点选或取消绝对雷，长按、右键或 F2 查看定义或改为仅提醒。'),
+        el('small', tr('点选或取消绝对雷，长按、右键或 F2 查看定义或改为仅提醒。')),
         list,
     );
     root.addEventListener('refresh', () => draw());

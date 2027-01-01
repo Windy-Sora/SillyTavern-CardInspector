@@ -1,3 +1,4 @@
+import { tr } from './locale.js';
 import { editRanges } from './dimensions.js';
 import { helpButton } from './help.js';
 import { editWaivers } from './waivers.js';
@@ -12,29 +13,33 @@ export function editPreset(root, item, commit, back, exportOne) {
     const p = structuredClone(item.profile);
     let picker = tagPicker(p);
     const name = el('input');
-    name.placeholder = '按钮名称';
+    name.placeholder = tr('按钮名称');
     name.maxLength = 80;
     name.value = p.name;
-    name.setAttribute('aria-label', '按钮名称');
+    name.setAttribute('aria-label', tr('按钮名称'));
     const description = el('input');
-    description.placeholder = '方案说明（选填）';
+    description.placeholder = tr('方案说明（选填）');
     description.maxLength = 500;
     description.value = item.description;
-    description.setAttribute('aria-label', '方案说明');
+    description.setAttribute('aria-label', tr('方案说明'));
     const visible = check(item.visible);
-    const explanation = el('small', explanations[p.strictness]);
-    const strictness = select(Object.entries(levels), p.strictness, (value) => {
-        p.strictness = value;
-        explanation.textContent = explanations[value];
-    });
-    strictness.setAttribute('aria-label', '判定严格度');
+    const explanation = el('small', tr(explanations[p.strictness]));
+    const strictness = select(
+        Object.entries(levels).map(([key, title]) => [key, tr(title)]),
+        p.strictness,
+        (value) => {
+            p.strictness = value;
+            explanation.textContent = tr(explanations[value]);
+        },
+    );
+    strictness.setAttribute('aria-label', tr('判定严格度'));
     const error = el('small');
     error.setAttribute('role', 'status');
     const allow = el('div');
     for (const [key, name] of Object.entries(allowances))
         allow.append(
             label(
-                name,
+                tr(name),
                 check(p.allowances[key], (v) => {
                     p.allowances[key] = v;
                     picker.dispatchEvent(new Event('refresh'));
@@ -44,26 +49,28 @@ export function editPreset(root, item, commit, back, exportOne) {
     allow.append(
         el(
             'small',
-            '亲密关系只查玩家以外的异性，家人和朋友间的普通亲近不算。开启任一豁免会同时检查出轨和第三者插足。',
+            tr(
+                '亲密关系只查玩家以外的异性，家人和朋友间的普通亲近不算。开启任一豁免会同时检查出轨和第三者插足。',
+            ),
         ),
     );
     allow.append(
-        button('自定义豁免', () =>
+        button(tr('自定义豁免'), () =>
             editWaivers(root, [{ profile: p }], (_, rows) => {
                 p.waivers = rows;
-                waiverCount.textContent = '自定义 ' + rows.length + ' 条，保存方案后生效。';
+                waiverCount.textContent = tr('自定义 ') + rows.length + tr(' 条，保存方案后生效。');
             }),
         ),
     );
-    const waiverCount = el('small', '自定义 ' + (p.waivers?.length ?? 0) + ' 条');
+    const waiverCount = el('small', tr('自定义 ') + (p.waivers?.length ?? 0) + tr(' 条'));
     allow.append(waiverCount);
     const history = el('div');
-    history.append(el('small', '短期经历标准，仅在启用对应标签时生效。'));
+    history.append(el('small', tr('短期经历标准，仅在启用对应标签时生效。')));
     for (const [key, name] of Object.entries({
-        subject: '检查对象',
-        time: '时期',
-        count: '最少不同对象人数（可留空）',
-        window: '时间窗，如半年（可留空）',
+        subject: tr('检查对象'),
+        time: tr('时期'),
+        count: tr('最少不同对象人数（可留空）'),
+        window: tr('时间窗，如半年（可留空）'),
     })) {
         const box = el('input');
         box.value = p.history[key] ?? '';
@@ -104,7 +111,7 @@ export function editPreset(root, item, commit, back, exportOne) {
             try {
                 validateProfile({ ...pending, name: 'draft' });
             } catch {
-                alert('请检查必填项、匹配词和长度。最多 50 条自定义规则。');
+                alert(tr('请检查必填项、匹配词和长度。最多 50 条自定义规则。'));
                 return false;
             }
             Object.assign(p, pending);
@@ -113,20 +120,20 @@ export function editPreset(root, item, commit, back, exportOne) {
         });
     }
     function listRules() {
-        custom.replaceChildren(button('添加自写规则', () => edit()));
+        custom.replaceChildren(button(tr('添加自写规则'), () => edit()));
         for (const r of p.custom)
             custom.append(
                 row(
                     el('span', r.label),
-                    button('编辑', () => edit(r)),
-                    button('删除', () => {
-                        if (!confirm('从当前草稿删除这条规则？')) return;
+                    button(tr('编辑'), () => edit(r)),
+                    button(tr('删除'), () => {
+                        if (!confirm(tr('从当前草稿删除这条规则？'))) return;
                         p.custom.splice(p.custom.indexOf(r), 1);
                         delete p.preferences[r.id];
                         if (p.ranges) delete p.ranges[r.id];
                         if (p.waivers) {
                             p.waivers = p.waivers.filter((w) => w.rule !== r.id);
-                            waiverCount.textContent = '自定义 ' + p.waivers.length + ' 条';
+                            waiverCount.textContent = tr('自定义 ') + p.waivers.length + tr(' 条');
                         }
                         rebuild();
                     }),
@@ -136,7 +143,7 @@ export function editPreset(root, item, commit, back, exportOne) {
     listRules();
     const tools = el('div', '', 'ci-tools');
     const panels = [allow, custom, history];
-    ['豁免范围', '自写规则', '经历条件'].forEach((name, i) => {
+    [tr('豁免范围'), tr('自写规则'), tr('经历条件')].forEach((name, i) => {
         const pane = panels[i];
         pane.hidden = true;
         const action = button(name, () => {
@@ -151,7 +158,7 @@ export function editPreset(root, item, commit, back, exportOne) {
         tools.append(action);
     });
     tools.append(
-        button('检查范围', () =>
+        button(tr('检查范围'), () =>
             editRanges(root, [{ profile: p }], ([updated]) => {
                 if (updated.profile.ranges) p.ranges = updated.profile.ranges;
                 else delete p.ranges;
@@ -160,21 +167,24 @@ export function editPreset(root, item, commit, back, exportOne) {
         ),
     );
     const advanced = el('details');
-    advanced.append(el('summary', '判定严格度 · ' + levels[p.strictness]), row(strictness, explanation));
+    advanced.append(
+        el('summary', tr('判定严格度 · ') + tr(levels[p.strictness])),
+        row(strictness, explanation),
+    );
     strictness.addEventListener('change', () => {
-        advanced.firstChild.textContent = '判定严格度 · ' + levels[p.strictness];
+        advanced.firstChild.textContent = tr('判定严格度 · ') + tr(levels[p.strictness]);
     });
     function submit(action) {
         try {
             const profile = validateProfile({ ...p, name: name.value });
-            if (!activeRules(profile).some((r) => !r.positive)) throw Error('请至少选择一个雷点。');
+            if (!activeRules(profile).some((r) => !r.positive)) throw Error(tr('请至少选择一个雷点。'));
             action({ ...item, visible: visible.checked, description: description.value.trim(), profile });
         } catch (e) {
-            error.textContent = e.message || '请检查按钮名称和规则设置。';
+            error.textContent = e.message || tr('请检查按钮名称和规则设置。');
         }
     }
     root.replaceChildren(
-        row(el('strong', '编辑雷点组合'), helpButton('risks'), label('放到主界面', visible)),
+        row(el('strong', tr('编辑雷点组合')), helpButton('risks'), label(tr('放到主界面'), visible)),
         row(name, description),
         picker,
         tools,
@@ -182,9 +192,9 @@ export function editPreset(root, item, commit, back, exportOne) {
         advanced,
         row(
             error,
-            button('保存方案', () => submit(commit), 'ci-primary'),
-            button('导出', () => submit(exportOne)),
-            button('取消', back),
+            button(tr('保存方案'), () => submit(commit), 'ci-primary'),
+            button(tr('导出'), () => submit(exportOne)),
+            button(tr('取消'), back),
         ),
     );
     root.lastElementChild.classList.add('ci-save');

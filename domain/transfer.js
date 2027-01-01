@@ -1,4 +1,4 @@
-import { newId, validEntry, validateLibrary, uniqueName } from './library.js';
+import { maxItems, newId, validEntry, validateLibrary, uniqueName } from './library.js';
 import { customKey } from './compose.js';
 import { catalog } from './profiles.js';
 
@@ -44,7 +44,7 @@ export function unpack(text) {
         data.version !== 1 ||
         !Array.isArray(data.items) ||
         !data.items.length ||
-        data.items.length > 100
+        data.items.length > maxItems
     )
         throw Error('不支持的方案文件');
     return data.items.map(validEntry);

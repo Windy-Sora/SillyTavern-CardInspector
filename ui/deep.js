@@ -1,8 +1,10 @@
+import { tr } from './locale.js';
+import { reportCopy } from './report-copy.js';
 import { el, row, button } from './dom.js';
 import { levels } from '../domain/profiles.js';
 
 // Never insert source names, variable names, entry keys, raw paths or text in filtered mode.
-export function location(report) {
+export function location(report, t = tr) {
     const sources = report.sources;
     const names = { card: '卡', embedded: '内嵌书', external: '外部书' };
     return (f) => {
@@ -20,11 +22,11 @@ export function location(report) {
             .slice(1)
             .join('/');
         const where = uid ? uid + ' / ' + field.split('/').at(-1) : ' / ' + field;
-        return names[f.kind] + source + where + (f.disabled ? '〔禁用〕' : '');
+        return t(names[f.kind]) + source + where + (f.disabled ? t('〔禁用〕') : '');
     };
 }
 
-function section(title, items, describe) {
+function makeSection(moreLabel, title, items, describe) {
     const details = el('details');
     const summary = el('summary', title + ' · ' + items.length);
     details.append(summary);
@@ -41,7 +43,7 @@ function section(title, items, describe) {
             }
             if (pos < items.length) details.append(more);
         }
-        const more = button('再看 20 条', next);
+        const more = button(moreLabel, next);
         next();
     };
     return details;
@@ -54,72 +56,93 @@ const flags = {
     write: '写入接口',
     render: 'HTML 渲染',
 };
-const rules = (items) => items.map((r) => r.label).join('、');
 const pos = (hit) => ' [' + hit.start + ', ' + hit.end + ')';
 
-export function showDeep(root, report, back, caption = '返回选材') {
+export function showDeep(root, report, back, caption, locale) {
+    const copy = reportCopy(locale),
+        translate = copy.t;
+    const section = (...args) => makeSection(translate('再看 20 条'), ...args);
+    const rules = (items) => items.map(copy.label).join(translate('、'));
     const { ruby, variables, scripts, keywords, chains } = report.deep;
-    const at = location(report);
+    const at = location(report, translate);
     const active = ruby.tasks.filter((t) => t.enabled);
     const hidden = active.filter((t) => t.prompts.some((p) => p.disabled));
     root.replaceChildren(
-        row(el('h3', '深度审查 · 已过滤原文'), button(caption, back)),
+        row(el('h3', translate('深度审查 · 已过滤原文')), button(caption ?? translate('返回选材'), back)),
         el(
             'p',
             report.entries +
-                ' 条书目 · ' +
+                translate(' 条书目 · ') +
                 report.fragments +
-                ' 个字段 · ' +
+                translate(' 个字段 · ') +
                 report.hits.length +
-                ' 处字面线索',
+                translate(' 处字面线索'),
         ),
         el(
             'small',
-            '按已选偏好扫描。以下是配置引用和字面线索，否定与条件句也可能命中。禁用条目可能被插件直接读取，不能据此断言情节发生。',
+            translate(
+                '按已选偏好扫描。以下是配置引用和字面线索，否定与条件句也可能命中。禁用条目可能被插件直接读取，不能据此断言情节发生。',
+            ),
         ),
-        el('p', 'RUBY 启用任务 ' + active.length + ' 个，其中 ' + hidden.length + ' 个引用禁用提示。'),
+        el(
+            'p',
+            translate('RUBY 启用任务 ') +
+                active.length +
+                translate(' 个，其中 ') +
+                hidden.length +
+                translate(' 个引用禁用提示。'),
+        ),
     );
     if (report.index) {
         const advisory = [...new Set([...report.degraded, ...report.notes])];
-        if (advisory.length) root.append(el('small', advisory.join(' · ')));
+        if (advisory.length) root.append(el('small', advisory.map(copy.notice).join(' · ')));
     }
-    if (report.gaps.length) root.append(el('p', [...new Set(report.gaps)].join(' · '), 'ci-warning'));
+    if (report.gaps.length)
+        root.append(el('p', [...new Set(report.gaps)].map(copy.notice).join(' · '), 'ci-warning'));
     const ranked = [...ruby.tasks].sort((a, b) => Number(b.priority) - Number(a.priority));
     root.append(
-        section('RUBY · 输入 → 任务 → 输出', ranked, (t) => [
-            t.priority ? '优先复核 · 提示含绝对雷点字面线索' : '',
-            '预设 ' +
+        section(translate('RUBY · 输入 → 任务 → 输出'), ranked, (t) => [
+            t.priority ? translate('优先复核 · 提示含绝对雷点字面线索') : '',
+            translate('预设 ') +
                 (t.preset + 1) +
                 ' / ' +
-                (t.startup ? '启动任务' : '任务 ' + (t.index + 1)) +
+                (t.startup ? translate('启动任务') : translate('任务 ') + (t.index + 1)) +
                 ' · ' +
-                (!t.enabled ? '未启用或状态未知' : t.manual ? '手动' : t.director ? '导演调度' : '周期调度'),
+                (!t.enabled
+                    ? translate('未启用或状态未知')
+                    : t.manual
+                      ? translate('手动')
+                      : t.director
+                        ? translate('导演调度')
+                        : translate('周期调度')),
             [
-                t.gated ? '有关键词门槛' : '',
-                t.slots.length ? '配置位置 ' + t.slots.join('、') : '',
-                t.override ? '附加指令已配置' : '',
+                t.gated ? translate('有关键词门槛') : '',
+                t.slots.length ? translate('配置位置 ') + t.slots.join(translate('、')) : '',
+                t.override ? translate('附加指令已配置') : '',
             ]
                 .filter(Boolean)
                 .join(' · '),
-            '参考候选 ' +
-                (t.inputs.map(at).join('、') || '无') +
-                ' → 提示 ' +
-                (t.prompts.map(at).join('、') || '未定位') +
+            translate('参考候选 ') +
+                (t.inputs.map(at).join(translate('、')) || translate('无')) +
+                translate(' → 提示 ') +
+                (t.prompts.map(at).join(translate('、')) || translate('未定位')) +
                 ' → ' +
-                (t.output ? '输出键已配置' : '输出未知'),
+                (t.output ? translate('输出键已配置') : translate('输出未知')),
             t.output
                 ? t.outputDisabled
-                    ? '输出配置为禁用'
+                    ? translate('输出配置为禁用')
                     : t.outputConstant
-                      ? '输出配置为常驻'
-                      : '输出非常驻'
+                      ? translate('输出配置为常驻')
+                      : translate('输出非常驻')
                 : '',
             t.previous.length
-                ? '读取先前输出 ' +
-                  t.previous.map((i) => (i === t.index ? '本任务' : '任务 ' + (i + 1))).join('、')
+                ? translate('读取先前输出 ') +
+                  t.previous
+                      .map((i) => (i === t.index ? translate('本任务') : translate('任务 ') + (i + 1)))
+                      .join(translate('、'))
                 : '',
-            t.direct.length ? '提示内线索 ' + rules(t.direct) : '',
-            t.rules.length ? '含参考的线索 ' + rules(t.rules) : '',
+            t.direct.length ? translate('提示内线索 ') + rules(t.direct) : '',
+            t.rules.length ? translate('含参考的线索 ') + rules(t.rules) : '',
         ]),
     );
     const groups = new Map();
@@ -129,14 +152,14 @@ export function showDeep(root, report, back, caption = '返回选材') {
     }
     for (const [rule, hits] of groups) {
         root.append(
-            section(levels[rule.severity] + ' / ' + rule.label, hits, (h) => [
+            section(translate(levels[rule.severity]) + ' / ' + copy.label(rule), hits, (h) => [
                 at(h.fragment) + pos(h),
-                h.markers.join(' · '),
+                h.markers.map((v) => translate(v)).join(' · '),
                 h.fragment.uid != null
                     ? [
-                          h.fragment.constant ? '常驻标记' : '触发待核',
+                          h.fragment.constant ? translate('常驻标记') : translate('触发待核'),
                           Number.isFinite(h.fragment.probability)
-                              ? '配置概率 ' + h.fragment.probability + '%'
+                              ? translate('配置概率 ') + h.fragment.probability + '%'
                               : '',
                       ]
                           .filter(Boolean)
@@ -146,23 +169,24 @@ export function showDeep(root, report, back, caption = '返回选材') {
         );
     }
     root.append(
-        section('跨条目候选链 · 未验证可达性', chains, (c) => [
+        section(translate('跨条目候选链 · 未验证可达性'), chains, (c) => [
             at(c.source) + ' → ' + c.first + ' → ' + at(c.middle) + ' → ' + c.last + ' → ' + at(c.target),
             rules(c.rules),
         ]),
-        section('变量读写与条件', variables, (v, i) => [
-            '变量 ' + (i + 1) + ' · ' + rules(v.rules),
-            '写入 ' + (v.writes.map((m) => at(m.fragment) + pos(m)).join('、') || '未找到'),
-            '读取 ' +
+        section(translate('变量读写与条件'), variables, (v, i) => [
+            translate('变量 ') + (i + 1) + ' · ' + rules(v.rules),
+            translate('写入 ') +
+                (v.writes.map((m) => at(m.fragment) + pos(m)).join(translate('、')) || translate('未找到')),
+            translate('读取 ') +
                 (v.reads
-                    .map((m) => at(m.fragment) + pos(m) + (m.condition ? '〔条件附近〕' : ''))
-                    .join('、') || '未找到'),
+                    .map((m) => at(m.fragment) + pos(m) + (m.condition ? translate('〔条件附近〕') : ''))
+                    .join(translate('、')) || translate('未找到')),
         ]),
-        section('正则与脚本迹象', scripts, (s) => [
+        section(translate('正则与脚本迹象'), scripts, (s) => [
             at(s.fragment),
-            s.flags.map((f) => flags[f.code] + pos(f)).join(' · '),
+            s.flags.map((f) => translate(flags[f.code]) + pos(f)).join(' · '),
         ]),
-        section('世界书字面关键词关联 · 仅候选', keywords, (k) => [
+        section(translate('世界书字面关键词关联 · 仅候选'), keywords, (k) => [
             at(k.source) + pos(k) + ' → ' + at(k.target),
         ]),
     );

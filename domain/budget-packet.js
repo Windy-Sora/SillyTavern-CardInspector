@@ -6,11 +6,11 @@ const maxPassages = 96;
 
 // JSON array brackets already exist. Charge a comma only after the first
 // element, and charge each field and source wrapper only once.
-export function budgetPacket(units, hits, rules, limit) {
+export function budgetPacket(units, hits, rules, limit, language = 'zh') {
     const packet = passages(units);
     const { materials, spans } = packet;
     const tasks = materials.filter((m) => !m.fields);
-    const envelope = decisionMessages({ items: tasks, partial: true }, rules, 'avoid');
+    const envelope = decisionMessages({ items: tasks, partial: true }, rules, 'avoid', null, language);
     let remaining = limit - envelope.reduce((sum, m) => sum + m.content.length, 0);
     const index = new Map();
     for (const source of materials) {

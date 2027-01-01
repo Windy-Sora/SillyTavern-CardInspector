@@ -1,3 +1,7 @@
+import { extraLabels, ruleLabel } from './tag-display.js';
+import { matchesTagText, searchTags, legacyTag } from '../domain/tags.js';
+import { tr } from './locale.js';
+import { presetTitle } from './preset-title.js';
 import { helpButton } from './help.js';
 import { snapshotProfile } from '../domain/compose.js';
 import { createProfile, activeRules } from '../domain/profiles.js';
@@ -16,29 +20,30 @@ function download(items) {
 function resolveConflict(old, incoming) {
     if (
         confirm(
-            '「' +
+            tr('「') +
                 incoming.profile.name +
-                '」与本地「' +
+                tr('」与本地「') +
                 old.profile.name +
-                '」同名或同 ID，但规则不同。覆盖本地方案？取消后可选择另存。',
+                tr('」同名或同 ID，但规则不同。覆盖本地方案？取消后可选择另存。'),
         )
     )
         return 'replace';
-    return confirm('另存为独立副本？取消将跳过。') ? 'copy' : 'skip';
+    return confirm(tr('另存为独立副本？取消将跳过。')) ? 'copy' : 'skip';
 }
 
 export function manageLibrary(root, initial, save, back) {
     let state = initial;
     let scroll = 0,
         expanded = false;
-    const query = search('搜索方案名、说明或雷点', () => {
+    const query = search(tr('搜索方案名、说明或雷点'), () => {
         scroll = 0;
         renderList();
     });
-    query.setAttribute('aria-label', '搜索方案');
+    query.setAttribute('aria-label', tr('搜索方案'));
     let list;
     function renderList() {
         const term = query.value.trim().toLowerCase();
+        const matches = new Set(term ? searchTags(term).map((t) => t.id) : []);
         const own = [],
             built = [];
         state.items.forEach((item, index) => {
@@ -46,10 +51,13 @@ export function manageLibrary(root, initial, save, back) {
             const rules = activeRules(profile).filter((r) => !r.positive);
             if (
                 term &&
+                !rules.some(
+                    (r) => matches.has(legacyTag(r.id) ?? r.id) || matchesTagText(term, extraLabels(r)),
+                ) &&
                 ![
                     profile.name,
+                    presetTitle(item),
                     description,
-                    ...rules.map((r) => r.label),
                     ...(profile.waivers ?? []).map((w) => w.text),
                 ].some((v) => v.toLowerCase().includes(term))
             )
@@ -61,11 +69,14 @@ export function manageLibrary(root, initial, save, back) {
         group.ontoggle = () => {
             if (group.isConnected && !term) expanded = group.open;
         };
-        group.append(el('summary', '内置预设 · ' + built.length), ...built);
-        list.replaceChildren(el('strong', '我的方案 · ' + own.length), ...own);
+        group.append(el('summary', tr('内置预设 · ') + built.length), ...built);
+        list.replaceChildren(el('strong', tr('我的方案 · ') + own.length), ...own);
         if (!own.length)
             list.append(
-                el('small', term ? '没有匹配的自定义方案。' : '还没有自定义方案。可新建或保存当前组合。'),
+                el(
+                    'small',
+                    term ? tr('没有匹配的自定义方案。') : tr('还没有自定义方案。可新建或保存当前组合。'),
+                ),
             );
         if (built.length) list.append(group);
         list.scrollTop = scroll;
@@ -86,14 +97,19 @@ export function manageLibrary(root, initial, save, back) {
             if (!status.isConnected || !root.closest('dialog[open]')) return;
             const { state: next, stats } = merge(state, unpack(text), resolveConflict);
             const message =
-                '新增 ' + stats.added + ' · 更新 ' + stats.updated + ' · 跳过重复或未接受 ' + stats.skipped;
+                tr('新增 ') +
+                stats.added +
+                tr(' · 更新 ') +
+                stats.updated +
+                tr(' · 跳过重复或未接受 ') +
+                stats.skipped;
             if (stats.added || stats.updated) commit(next, message);
             else status.textContent = message;
         } catch {
-            status.textContent = '导入失败，请检查文件格式、版本、方案数量和大小（最大 4 MiB）。';
+            status.textContent = tr('导入失败，请检查文件格式、版本、方案数量和大小（最大 4 MiB）。');
         }
     };
-    function commit(next, message = '已保存') {
+    function commit(next, message = tr('已保存')) {
         state = save(next);
         draw(message);
     }
@@ -102,7 +118,7 @@ export function manageLibrary(root, initial, save, back) {
             try {
                 fn();
             } catch (e) {
-                draw(e.message || '操作失败，请重试。');
+                draw(e.message || tr('操作失败，请重试。'));
             }
         };
     }
@@ -111,17 +127,17 @@ export function manageLibrary(root, initial, save, back) {
             root,
             item,
             (updated) => {
-                if (!updated.profile.name.trim()) throw Error('请填写按钮名称。');
+                if (!updated.profile.name.trim()) throw Error(tr('请填写按钮名称。'));
                 if (state.items.some((i) => i.id !== updated.id && i.profile.name === updated.profile.name))
-                    throw Error('名称已存在，请换一个名称。');
+                    throw Error(tr('名称已存在，请换一个名称。'));
                 query.value = '';
                 scroll = 0;
                 commit(
                     place(state, updated),
-                    '已保存「' +
+                    tr('已保存「') +
                         updated.profile.name +
-                        '」' +
-                        (updated.visible ? '，可在主界面勾选。' : '。'),
+                        tr('」') +
+                        (updated.visible ? tr('，可在主界面勾选。') : '。'),
                 );
             },
             () => draw(),
@@ -139,66 +155,66 @@ export function manageLibrary(root, initial, save, back) {
         const view = el('div', '', 'ci-library-item');
         const position = row();
         const up = button(
-                '上移',
+                tr('上移'),
                 safe(() => move(index, -1)),
             ),
             down = button(
-                '下移',
+                tr('下移'),
                 safe(() => move(index, 1)),
             );
         up.disabled = index === 0;
         down.disabled = index === state.items.length - 1;
         const actions = el('details');
         const toggle = check(visible, (v) => safe(() => commit(place(state, { ...item, visible: v })))());
-        const name = label(profile.name, toggle);
+        const name = label(presetTitle(item), toggle);
         name.title = item.description;
         const pick = check(batch.has(id), (v) => {
             if (v) batch.add(id);
             else batch.delete(id);
             updateBatch();
         });
-        pick.setAttribute('aria-label', '选择导出 ' + profile.name);
+        pick.setAttribute('aria-label', tr('选择导出 ') + profile.name);
         position.append(
             name,
-            button('编辑', () => edit(item)),
-            label('导出', pick),
+            button(tr('编辑'), () => edit(item)),
+            label(tr('导出'), pick),
         );
         view.append(position);
         const detail = el(
             'small',
             rules.length +
-                ' 项雷点' +
-                (profile.waivers?.length ? ' · ' + profile.waivers.length + ' 条豁免' : ''),
+                tr(' 项雷点') +
+                (profile.waivers?.length ? ' · ' + profile.waivers.length + tr(' 条豁免') : ''),
         );
         actions.append();
         view.append(detail);
         actions.append(
-            el('summary', '查看详情与更多操作'),
-            el('small', [item.description, rules.map((r) => r.label).join('、')].filter(Boolean).join(' · ')),
+            el('summary', tr('查看详情与更多操作')),
+            el('small', [item.description, rules.map(ruleLabel).join(tr('、'))].filter(Boolean).join(' · ')),
             row(
                 up,
                 down,
-                button('复制', () =>
+                button(tr('复制'), () =>
                     edit({
                         ...structuredClone(item),
                         id: newId(),
                         visible: true,
                         profile: {
                             ...profile,
-                            name: uniqueName(state.items, profile.name.slice(0, 72) + ' 副本'),
+                            name: uniqueName(state.items, profile.name.slice(0, 72) + tr(' 副本')),
                         },
                     }),
                 ),
                 button(
-                    '导出此项',
+                    tr('导出此项'),
                     safe(() => download([item])),
                 ),
                 ...(isBuiltin(id)
                     ? [
                           button(
-                              '恢复原版',
+                              tr('恢复原版'),
                               safe(() => {
-                                  if (confirm('恢复这个按钮的原始名称和规则？'))
+                                  if (confirm(tr('恢复这个按钮的原始名称和规则？')))
                                       commit(place(state, { ...original(id), visible }));
                               }),
                           ),
@@ -209,9 +225,9 @@ export function manageLibrary(root, initial, save, back) {
         if (!isBuiltin(id))
             position.insertBefore(
                 button(
-                    '删除',
+                    tr('删除'),
                     safe(() => {
-                        if (!confirm('删除「' + profile.name + '」？')) return;
+                        if (!confirm(tr('删除「') + profile.name + tr('」？'))) return;
                         const next = {
                             ...state,
                             items: state.items.filter((i) => i.id !== id),
@@ -232,9 +248,9 @@ export function manageLibrary(root, initial, save, back) {
         safe(() => download(state.items.filter((i) => batch.has(i.id)))),
     );
     function updateBatch() {
-        exportButton.textContent = '导出所选 (' + batch.size + ')';
+        exportButton.textContent = tr('导出所选 (') + batch.size + ')';
         exportButton.disabled = !batch.size;
-        all.textContent = batch.size === state.items.length ? '取消全选' : '全选导出';
+        all.textContent = batch.size === state.items.length ? tr('取消全选') : tr('全选导出');
     }
     function draw(message = '') {
         list = el('div', '', 'ci-library');
@@ -242,7 +258,7 @@ export function manageLibrary(root, initial, save, back) {
             if (list.isConnected) scroll = list.scrollTop;
         };
         status.textContent = message;
-        all = button('全选导出', () => {
+        all = button(tr('全选导出'), () => {
             if (batch.size === state.items.length) batch.clear();
             else state.items.forEach((i) => batch.add(i.id));
             draw();
@@ -250,35 +266,39 @@ export function manageLibrary(root, initial, save, back) {
         updateBatch();
         renderList();
         root.replaceChildren(
-            row(el('strong', '管理雷点按钮'), helpButton('plans'), button('完成', back, 'ci-primary')),
             row(
-                button('＋ 新建方案', () =>
+                el('strong', tr('管理雷点按钮')),
+                helpButton('plans'),
+                button(tr('完成'), back, 'ci-primary'),
+            ),
+            row(
+                button(tr('＋ 新建方案'), () =>
                     edit({ id: newId(), profile: createProfile('', 4), description: '', visible: true }),
                 ),
                 button(
-                    '保存当前组合',
+                    tr('保存当前组合'),
                     safe(() =>
                         edit({
                             id: newId(),
-                            profile: snapshotProfile(state, uniqueName(state.items, '我的组合')),
+                            profile: snapshotProfile(state, uniqueName(state.items, tr('我的组合'))),
                             description: '',
                             visible: true,
                         }),
                     ),
                 ),
-                button('导入', () => file.click()),
+                button(tr('导入'), () => file.click()),
                 all,
                 exportButton,
             ),
-            el('small', '左侧勾选决定是否显示在主界面。右侧勾选用于批量导出。'),
+            el('small', tr('左侧勾选决定是否显示在主界面。右侧勾选用于批量导出。')),
             status,
             query,
             list,
             row(
                 button(
-                    '恢复默认布局',
+                    tr('恢复默认布局'),
                     safe(() => {
-                        if (confirm('恢复默认排列和选择，隐藏自定义按钮并重置全局豁免？'))
+                        if (confirm(tr('恢复默认排列和选择，隐藏自定义按钮并重置全局豁免？')))
                             commit(resetLayout(state));
                     }),
                 ),

@@ -1,3 +1,6 @@
+import { ruleLabel } from './tag-display.js';
+import { tr } from './locale.js';
+import { presetTitle } from './preset-title.js';
 import { editRanges } from './dimensions.js';
 import { editWaivers } from './waivers.js';
 import { selectableAllowances as allowances } from '../domain/policy.js';
@@ -7,18 +10,18 @@ import { resetLayout, place } from '../domain/library.js';
 import { button, el, row, check, label } from './dom.js';
 
 function riskButton(item, toggle) {
-    const b = button(item.profile.name, toggle);
+    const b = button(presetTitle(item), toggle);
     b.dataset.risk = item.id;
     const rules = activeRules(item.profile)
         .filter((r) => !r.positive)
-        .map((r) => r.label);
-    b.title = [item.description, rules.join('、')].filter(Boolean).join('\n');
+        .map(ruleLabel);
+    b.title = [item.description, rules.join(tr('、'))].filter(Boolean).join('\n');
     let timer,
         held = false;
     const clear = () => clearTimeout(timer);
     const explain = () => {
         clear();
-        alert(b.title || '尚未设置雷点');
+        alert(b.title || tr('尚未设置雷点'));
     };
     b.oncontextmenu = (e) => {
         e.preventDefault();
@@ -44,7 +47,7 @@ export function riskBar(get, save, manage, refresh) {
     const section = el('section', '', 'ci-relationship');
     const grid = el('div', '', 'ci-plans');
     grid.setAttribute('role', 'group');
-    grid.setAttribute('aria-label', '不能接受的内容，可多选');
+    grid.setAttribute('aria-label', tr('不能接受的内容，可多选'));
     const prefs = el('details', '', 'ci-exceptions');
     const title = el('summary');
     prefs.append(title);
@@ -54,9 +57,9 @@ export function riskBar(get, save, manage, refresh) {
             change({ ...get(), overrides: { ...get().overrides, [key]: v } }),
         );
         checks.set(key, control);
-        prefs.append(label(name, control));
+        prefs.append(label(tr(name), control));
     }
-    const rangeButton = button('检查范围', () => {
+    const rangeButton = button(tr('检查范围'), () => {
         const state = get();
         const items = state.items.filter((i) => state.selected.includes(i.id));
         editRanges(section, items, (draft) => {
@@ -65,7 +68,7 @@ export function riskBar(get, save, manage, refresh) {
             sync(refresh());
         });
     });
-    const custom = button('自定义豁免', () => {
+    const custom = button(tr('自定义豁免'), () => {
         const state = get();
         const rank = (i) => Number(!!i.profile.waivers?.length) * 2 + Number(state.selected.includes(i.id));
         const ordered = state.items.slice().sort((a, b) => rank(b) - rank(a));
@@ -75,10 +78,10 @@ export function riskBar(get, save, manage, refresh) {
         });
     });
     prefs.append(
-        el('small', '仅豁免符合条件的情形。出轨和第三者介入仍会检查。这里的修改对所有组合生效。'),
+        el('small', tr('仅豁免符合条件的情形。出轨和第三者介入仍会检查。这里的修改对所有组合生效。')),
         row(
             custom,
-            button('跟随方案设置', () => change({ ...get(), overrides: {} })),
+            button(tr('跟随方案设置'), () => change({ ...get(), overrides: {} })),
         ),
     );
     const note = el('small');
@@ -99,16 +102,16 @@ export function riskBar(get, save, manage, refresh) {
                     ).length,
                 0,
             );
-        custom.textContent = '自定义豁免' + (count ? ' · 生效 ' + count + ' 条' : '');
+        custom.textContent = tr('自定义豁免') + (count ? tr(' · 生效 ') + count + tr(' 条') : '');
         const n = Object.values(policy).filter(Boolean).length + count;
         title.textContent =
-            '玩家偏好与豁免条件' +
-            (n ? ' · 已启用 ' + n + ' 项' : '') +
-            (Object.keys(overrides).length ? ' · 已调整' : '');
+            tr('玩家偏好与豁免条件') +
+            (n ? tr(' · 已启用 ') + n + tr(' 项') : '') +
+            (Object.keys(overrides).length ? tr(' · 已调整') : '');
         const limited = compose(get()).rules.filter((r) => r.ranges).length;
         rangeButton.disabled = !selected.length;
-        rangeButton.textContent = limited ? '检查范围 · ' + limited + ' 项已限定' : '检查范围';
-        note.textContent = '已选 ' + selected.length + ' 项 · 点击多选，长按或右键查看说明';
+        rangeButton.textContent = limited ? tr('检查范围 · ') + limited + tr(' 项已限定') : tr('检查范围');
+        note.textContent = tr('已选 ') + selected.length + tr(' 项 · 点击多选，长按或右键查看说明');
     }
     function change(next, layout = false) {
         try {
@@ -117,7 +120,7 @@ export function riskBar(get, save, manage, refresh) {
             sync(refresh());
         } catch {
             sync(compose(get()).policy);
-            note.textContent = '无法保存，请重试。';
+            note.textContent = tr('无法保存，请重试。');
         }
     }
     function render() {
@@ -133,15 +136,15 @@ export function riskBar(get, save, manage, refresh) {
             );
         }
     }
-    const reset = button('恢复默认', () => {
-        if (confirm('恢复默认排列、勾选和豁免设置？自定义按钮会隐藏，编辑过的规则会保留。'))
+    const reset = button(tr('恢复默认'), () => {
+        if (confirm(tr('恢复默认排列、勾选和豁免设置？自定义按钮会隐藏，编辑过的规则会保留。')))
             change(resetLayout(get()), true);
     });
     section.append(
-        row(el('strong', '你不能接受哪些内容？'), reset),
+        row(el('strong', tr('你不能接受哪些内容？')), reset),
         grid,
         row(note, rangeButton),
-        button('＋ 自定义与管理雷点', manage, 'ci-manage'),
+        button(tr('＋ 自定义与管理雷点'), manage, 'ci-manage'),
         prefs,
     );
     render();

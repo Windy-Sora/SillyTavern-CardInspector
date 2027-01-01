@@ -1,3 +1,4 @@
+import { interfaceLocale, languageChoice, setLanguage, tr } from './locale.js';
 import { helpButton } from './help.js';
 import { bookSelection } from '../domain/book-selection.js';
 import { riskBar } from './relationship-plans.js';
@@ -25,10 +26,36 @@ export function openPanel({ reader, settings, models, revisionReader, download, 
     const config = { choice: null, model: defaults.model };
     const resolve = () => models.resolve(config.choice, config.model);
     const close = () => dialog.close();
-    header.append(row(el('strong', 'CardInspector  /  角色卡避雷'), button('关闭', close)));
     body.append(header, content);
     const foot = el('div', '', 'ci-help-footer');
-    foot.append(helpButton());
+    function chrome() {
+        dialog.lang = interfaceLocale();
+        header.replaceChildren(
+            row(el('strong', tr('CardInspector  /  角色卡避雷')), button(tr('关闭'), close)),
+        );
+        const language = select(
+            [
+                ['auto', tr('跟随酒馆')],
+                ['zh', '简体中文'],
+                ['en', 'English'],
+            ],
+            languageChoice(),
+            (value) => {
+                if (!content.querySelector('.ci-card-title')) return;
+                setLanguage(value);
+                const entry = document.getElementById('card-inspector-open');
+                if (entry) entry.textContent = tr('角色卡避雷 · CardInspector');
+                chrome();
+                draw();
+                foot.querySelector('select').focus();
+            },
+        );
+        language.setAttribute('aria-label', '语言 / Language');
+        const switcher = el('label', '🌐', 'ci-language');
+        switcher.append(language);
+        foot.replaceChildren(switcher, helpButton());
+    }
+    chrome();
     dialog.append(body, foot);
     document.body.append(dialog);
     dialog.onclose = () => {
@@ -41,7 +68,7 @@ export function openPanel({ reader, settings, models, revisionReader, download, 
         state = loadLibrary(settings.load());
         config.choice = models.selected();
     } catch {
-        content.append(el('p', '方案损坏或版本过新，已停止加载以免覆盖。'));
+        content.append(el('p', tr('方案损坏或版本过新，已停止加载以免覆盖。')));
         return;
     }
 
@@ -91,7 +118,7 @@ export function openPanel({ reader, settings, models, revisionReader, download, 
 function choose({ root, reader, previous, signal, remember, back, revision, ai }) {
     const cards = reader.cards();
     if (!cards.length) {
-        root.append(el('p', '没有可用角色卡'));
+        root.append(el('p', tr('没有可用角色卡'), 'ci-card-title'));
         return;
     }
     const current = cards.find((c) => c.id === previous?.avatar) ?? cards.find((c) => c.current) ?? cards[0];
@@ -102,19 +129,24 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
     );
     const options = el('div');
     picker.className = 'ci-wide';
-    picker.setAttribute('aria-label', '角色卡');
-    root.append(el('p', '角色卡', 'ci-card-title'), picker, options);
+    picker.setAttribute('aria-label', tr('角色卡'));
+    root.append(el('p', tr('角色卡'), 'ci-card-title'), picker, options);
     let sequence = 0;
     async function refresh() {
         const token = ++sequence;
         const avatar = picker.value;
         const saved = previous?.avatar === avatar ? previous : null;
-        options.replaceChildren(el('p', '读取来源清单…'));
+        // A language switch during an async read must keep the new card, not the previous one.
+        remember(saved ?? { avatar });
+        options.replaceChildren(el('p', tr('读取来源清单…')));
         const [result, books] = await Promise.allSettled([reader.card(avatar), reader.names()]);
         if (signal.aborted || sequence !== token) return;
         options.replaceChildren();
         if (!result.value) {
-            options.append(el('p', '完整卡片读取失败，未扫描', 'ci-warning'), button('重试', refresh));
+            options.append(
+                el('p', tr('完整卡片读取失败，未扫描'), 'ci-warning'),
+                button(tr('重试'), refresh),
+            );
             return;
         }
         const data = result.value;
@@ -129,14 +161,14 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         embedded.disabled = !data.character_book;
         const list = el('div', '', 'ci-books');
         const choices = [
-            ['avoid', '快速避雷', '重点抽查，最多两次请求，不自动转全量。'],
-            ['oneshot', '全量检查', '一次提交全部所选材料，按标签显示结果，不补发。'],
-            ['focused', '深度审查', '逐项核对来源并复核疑点，适合修卡。耗时和用量较高。'],
+            ['avoid', tr('快速避雷'), tr('重点抽查，最多两次请求，不自动转全量。')],
+            ['oneshot', tr('全量检查'), tr('一次提交全部所选材料，按标签显示结果，不补发。')],
+            ['focused', tr('深度审查'), tr('逐项核对来源并复核疑点，适合修卡。耗时和用量较高。')],
         ];
         const modes = el('div', '', 'ci-modes'),
             hint = el('small');
         modes.setAttribute('role', 'group');
-        modes.setAttribute('aria-label', '检查深度');
+        modes.setAttribute('aria-label', tr('检查深度'));
         function setMode(mode) {
             ai.config.mode = mode;
             for (const b of modes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
@@ -149,27 +181,27 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         }
         setMode(ai.config.mode ?? 'avoid');
         let current = ai.current();
-        const start = button('开始检查', () => run(ai.config.mode), 'ci-primary ci-start');
+        const start = button(tr('开始检查'), () => run(ai.config.mode), 'ci-primary ci-start');
         const scope = el('summary');
         const count = el('small');
         function update() {
             previous = { avatar, books: [...wanted], embedded: embedded.checked };
             remember(previous);
             scope.textContent =
-                '世界书 · ' +
-                [embedded.checked ? '内嵌书' : '', ...selectedBooks()].filter(Boolean).join('、');
+                tr('世界书 · ') +
+                [embedded.checked ? tr('内嵌书') : '', ...selectedBooks()].filter(Boolean).join(tr('、'));
             if (!embedded.checked && !selectedBooks().length)
-                scope.textContent = '世界书 · 未选择（仅检查角色卡）';
+                scope.textContent = tr('世界书 · 未选择（仅检查角色卡）');
             start.disabled = !current.rules.length;
             count.hidden = !start.disabled;
-            count.textContent = '请至少选中一个包含检查规则的雷点。';
+            count.textContent = tr('请至少选中一个包含检查规则的雷点。');
         }
         function filter(q) {
             list.replaceChildren();
             for (const name of names.filter((n) => n.toLowerCase().includes(q))) {
                 list.append(
                     label(
-                        (name === linked ? '关联 · ' : '') + name,
+                        (name === linked ? tr('关联 · ') : '') + name,
                         check(wanted.has(name), (v) => {
                             if (v) wanted.add(name);
                             else wanted.delete(name);
@@ -181,18 +213,18 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         }
         const booksBox = el('details', '', 'ci-sources');
         booksBox.append(scope);
-        if (data.character_book) booksBox.append(label('包含内嵌书', embedded));
+        if (data.character_book) booksBox.append(label(tr('包含内嵌书'), embedded));
         options.append(booksBox);
         if (unavailable) {
             options.append(
-                el('p', '外部书目或关联书不可用，未列入本次范围', 'ci-warning'),
-                button('刷新清单', refresh),
+                el('p', tr('外部书目或关联书不可用，未列入本次范围'), 'ci-warning'),
+                button(tr('刷新清单'), refresh),
             );
         }
-        if (names.length) booksBox.append(search('筛选外部书 · 可多选', filter), list);
-        else if (!data.character_book) booksBox.append(el('small', '暂无世界书'));
+        if (names.length) booksBox.append(search(tr('筛选外部书 · 可多选'), filter), list);
+        else if (!data.character_book) booksBox.append(el('small', tr('暂无世界书')));
         const advanced = el('details');
-        advanced.append(el('summary', '更多工具'), row(button('导入修正卡', ai.importCopy)));
+        advanced.append(el('summary', tr('更多工具')), row(button(tr('导入修正卡'), ai.importCopy)));
         const connectionBox = el('div');
         const bar = ai.plans(() => {
             current = ai.current();
@@ -219,9 +251,9 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         const extra = el('div');
         extra.append(
             row(
-                button('开始本地扫描', () => run('local')),
-                button('查看后台关联', () => run('deep')),
-                button('修正工作台', () => session().repair()),
+                button(tr('开始本地扫描'), () => run('local')),
+                button(tr('查看后台关联'), () => run('deep')),
+                button(tr('修正工作台'), () => session().repair()),
             ),
         );
         extra.hidden = !current.rules.length;

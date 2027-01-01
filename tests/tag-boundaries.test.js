@@ -9,7 +9,7 @@ import { decisionMessages } from '../domain/decision.js';
 import { auditMessages } from '../domain/audit.js';
 import { focusedMessages } from '../domain/focus.js';
 
-const additions = tags.filter((t) => Number(t.id.slice(1)) >= 241);
+const additions = tags.filter((t) => Number(t.id.slice(1)) >= 241 && t.id <= 'T296');
 function packets(rules) {
     const packet = { items: [], partial: true };
     return [

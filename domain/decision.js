@@ -2,7 +2,7 @@ import { impactExample } from './dimensions.js';
 import { fullGoal, fullReceipt, readFullResponse, receiptIssue } from './oneshot.js';
 import { permissionChange } from './authorization.js';
 import { evidenceGuidance } from './evidence-guidance.js';
-import { explanationPrompt } from './explanation.js';
+import { explanationPrompt, reportInstruction } from './explanation.js';
 import { passages } from './coverage.js';
 import { conciseRules } from './focus.js';
 import { decisions } from './relations.js';
@@ -75,7 +75,7 @@ export function decisionPacket(units, localHits, limit = 96) {
     return selectPassages(packet, keep);
 }
 
-export function decisionMessages(packet, rules, mode, audit = null) {
+export function decisionMessages(packet, rules, mode, audit = null, language = 'zh') {
     const goal =
         mode === 'oneshot'
             ? fullGoal
@@ -110,7 +110,10 @@ export function decisionMessages(packet, rules, mode, audit = null) {
         targets: audit?.targets,
     };
     return [
-        { role: 'system', content: system + evidenceGuidance(rules) + explanationPrompt },
+        {
+            role: 'system',
+            content: reportInstruction(system + evidenceGuidance(rules) + explanationPrompt, language),
+        },
         { role: 'user', content: JSON.stringify(data) },
     ];
 }
@@ -240,6 +243,7 @@ export function byCategory(result, rules) {
         definite: findings.filter(certain).length,
         matches: [...best.values()].filter((h) => h.rule.positive),
         categories: rules.map((r) => ({
+            id: r.id,
             label: r.label,
             state:
                 best.get(r.id)?.state ??

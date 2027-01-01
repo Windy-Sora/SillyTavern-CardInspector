@@ -1,3 +1,4 @@
+import { reportInstruction } from '../domain/explanation.js';
 import { InspectionInputError, requireCompleteInput } from './inspection-input.js';
 import {
     auditEvidence,
@@ -117,6 +118,9 @@ export async function coverageAnalysis({
     const fits = (material) =>
         JSON.stringify(focused ? passages(material).materials : material.map((u) => u.data)).length <= 72000;
     async function ask(messages, stage, targets = []) {
+        messages = messages.map((m) =>
+            m.role === 'system' ? { ...m, content: reportInstruction(m.content, route.reportLanguage) } : m,
+        );
         const first = stage === 'overview';
         const length = messages.reduce((n, m) => n + m.content.length, 0);
         const max = first ? plan.first : Math.min(plan.fill, plan.output - meter.usage.output);

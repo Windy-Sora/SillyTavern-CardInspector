@@ -2,6 +2,49 @@ import { catalog, createProfile, validateProfile, readSettings } from './profile
 import { shortcuts, applyShortcut, setTag } from './tags.js';
 import { readPolicy } from './policy.js';
 
+const contentPresets = [
+    ['age-risk', '未成年相关', ['T166', 'T297', 'T298', 'T299', 'T300']],
+    [
+        'consent-risk',
+        '非自愿',
+        [
+            'T151',
+            'T152',
+            'T157',
+            'T158',
+            'T165',
+            'T172',
+            'T293',
+            'T303',
+            'T304',
+            'T305',
+            'T306',
+            'T307',
+            'T308',
+            'T309',
+            'T310',
+            'T311',
+        ],
+    ],
+    [
+        'gore-risk',
+        '血腥暴力',
+        ['T168', 'T312', 'T313', 'T314', 'T315', 'T316', 'T317', 'T318', 'T319', 'T345'],
+    ],
+    ['grotesque-risk', '猎奇重口', ['T317', 'T319', 'T324', 'T326', 'T327', 'T328', 'T329']],
+    [
+        'discomfort-risk',
+        '生理不适',
+        ['T320', 'T321', 'T322', 'T323', 'T324', 'T325', 'T326', 'T327', 'T328', 'T329'],
+    ],
+    [
+        'crime-risk',
+        '违法犯罪',
+        ['T156', 'T310', 'T330', 'T331', 'T332', 'T333', 'T334', 'T335', 'T336', 'T337', 'T338'],
+    ],
+];
+// Reserve slots for the new built-ins even in a full legacy library.
+export const maxItems = 100 + contentPresets.length;
 const defaults = [
     ['ntr', 'NTR', ['T037', 'T038']],
     ['betrayal', '出轨背叛', ['T041', 'T042', 'T045', 'T046']],
@@ -18,6 +61,7 @@ const defaults = [
     ['affection', '暗改好感', ['T216']],
     ['tasks', '后台操控', ['T219', 'T222', 'T223']],
     ['privacy', '隐私风险', ['T155', 'T229']],
+    ...contentPresets,
 ];
 const initial = ['ntr', 'betrayal', 'hidden'];
 export const newId = () =>
@@ -50,8 +94,8 @@ export function validEntry(item) {
     };
 }
 export function validateLibrary({ version, items, selected, overrides = {} }) {
-    if (version !== 9 || !Array.isArray(items) || items.length > 100 || !Array.isArray(selected))
-        throw Error('方案库无效或超过 100 项');
+    if (version !== 9 || !Array.isArray(items) || items.length > maxItems || !Array.isArray(selected))
+        throw Error('方案库无效或超过 ' + maxItems + ' 项');
     const clean = items.map(validEntry);
     const intimacy = clean.find((i) => i.id === 'intimacy');
     if (intimacy?.profile.name === '有亲密经历') intimacy.profile.name = original('intimacy').profile.name;
@@ -72,6 +116,14 @@ export function validateLibrary({ version, items, selected, overrides = {} }) {
     };
 }
 export function loadLibrary(raw) {
+    if (raw?.version === 9 && Array.isArray(raw.items)) {
+        const ids = new Set(raw.items.map((item) => item?.id));
+        const missing = contentPresets.filter(([id]) => !ids.has(id));
+        return validateLibrary({
+            ...raw,
+            items: [...raw.items, ...missing.map(([id]) => original(id))],
+        });
+    }
     if (raw?.version != null) return validateLibrary(raw);
     const items = defaults.map(([key]) => original(key));
     if (raw == null) return validateLibrary({ version: 9, items, selected: initial });

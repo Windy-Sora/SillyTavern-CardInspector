@@ -1,3 +1,4 @@
+import { tr } from './ui/locale.js';
 import { modelHost } from './adapters/model.js';
 import { host } from './adapters/host.js';
 import { openPanel } from './ui/panel.js';
@@ -10,7 +11,7 @@ if (mount && !document.getElementById('card-inspector-open')) {
     entry.id = 'card-inspector-open';
     entry.type = 'button';
     entry.className = 'menu_button menu_button_icon';
-    entry.textContent = '角色卡避雷 · CardInspector';
+    entry.textContent = tr('角色卡避雷 · CardInspector');
     entry.onclick = () => {
         const context = () => SillyTavern.getContext();
         openPanel({

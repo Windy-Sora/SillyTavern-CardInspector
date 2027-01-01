@@ -22,16 +22,16 @@ export function quickPlan(report) {
     };
 }
 
-function prepare(packet, rules, limit, instruction = '') {
-    const messages = decisionMessages(packet, rules, 'avoid');
+function prepare(packet, rules, limit, language, instruction = '') {
+    const messages = decisionMessages(packet, rules, 'avoid', null, language);
     messages[0].content += instruction;
     const length = messages.reduce((n, m) => n + m.content.length, 0);
     return length <= limit && packet.spans.size ? { packet, rules, messages, length } : null;
 }
 
-function sample(plan, report, rules) {
-    const packet = budgetPacket(plan.units, report.hits, rules, initial.chars);
-    return prepare(packet, rules, initial.chars);
+function sample(plan, report, rules, language) {
+    const packet = budgetPacket(plan.units, report.hits, rules, initial.chars, language);
+    return prepare(packet, rules, initial.chars, language);
 }
 
 // Keep the original IDs so a review cannot cite a different event by renumbering it.
@@ -51,7 +51,7 @@ function subset(packet, refs) {
     return { items: items.concat(tasks), spans, partial: true, total: packet.total };
 }
 
-function followup(packet, hit, plan) {
+function followup(packet, hit, language, plan) {
     const refs = new Set();
     const neighbors = [];
     for (const [i, f] of packet.spans) {
@@ -62,7 +62,7 @@ function followup(packet, hit, plan) {
     }
     const rules = plan?.rules ?? [hit.rule];
     const instruction = plan?.instruction ?? '只复核本次待核规则。依据不足仍填pending。';
-    const build = () => prepare(subset(packet, refs), rules, review.chars, instruction);
+    const build = () => prepare(subset(packet, refs), rules, review.chars, language, instruction);
     // Never trim a change of permission out of the review. Fill any remaining
     // space with terms, relationship context and adjacent passages, in that order.
     for (const id of plan?.changes ?? []) refs.add(id);
@@ -80,12 +80,12 @@ function followup(packet, hit, plan) {
 
 // Repair competes with semantic review for the same second call. Only resend
 // material from the original sample, retaining its IDs and Ruby dependencies.
-function correction(job, receipt) {
+function correction(job, receipt, language) {
     const { packet, rules } = job;
     const instruction =
         '独立核对这批材料，checked 逐一列出实际读过的材料编号。只引用本次 fields 中的正文段号，按要求返回完整 JSON。';
     if (receipt.retry && !receipt.invalid) {
-        const retry = prepare(packet, rules, review.chars, instruction);
+        const retry = prepare(packet, rules, review.chars, language, instruction);
         return retry && { job: retry, replaces: true };
     }
     // Do not repeat refusals, wholly missing receipts or unrelated protocol errors.
@@ -116,6 +116,7 @@ function correction(job, receipt) {
         { items, spans, partial: true, total: packet.total },
         rules,
         review.chars,
+        language,
         instruction,
     );
     return retry && { job: retry, replaces: false };
@@ -127,7 +128,7 @@ function requestFailure(error) {
 
 export async function quickAnalysis({ report, plan, route, rules, signal, policy, timeout, progress }) {
     const meter = budget(plan);
-    const job = sample(plan, report, rules);
+    const job = sample(plan, report, rules, route.reportLanguage);
     const fail = (message) => ({
         ...assess({ hits: [], gaps: [...report.gaps, message] }),
         usage: meter.usage,
@@ -166,7 +167,7 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
     let result = quickResult(first, job, report, policy);
     result.usage = meter.usage;
     if (result.decision.failed) {
-        const fix = !report.inputErrors?.length && correction(job, first);
+        const fix = !report.inputErrors?.length && correction(job, first, route.reportLanguage);
         if (!fix) return result;
         try {
             const second = await send(fix.job, review, 'repair');
@@ -186,8 +187,9 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
     const pending = result.findings.find((h) => h.state === 'pending' && !h.fragment.format);
     const relationship = relationshipReview(job.packet, result.findings, rules);
     if (blocked && relationship?.hit.rule.severity !== 'block') return result;
-    const relationshipJob = relationship && followup(job.packet, relationship.hit, relationship);
-    const next = relationshipJob || (pending && followup(job.packet, pending));
+    const relationshipJob =
+        relationship && followup(job.packet, relationship.hit, route.reportLanguage, relationship);
+    const next = relationshipJob || (pending && followup(job.packet, pending, route.reportLanguage));
     if (!next) return result;
     const reviewingRelationship = !!relationshipJob;
     try {

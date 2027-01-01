@@ -1,0 +1,234 @@
+// Topic IDs and related links are shared with the Chinese guide.
+export const englishHelp = {
+    start: {
+        title: 'How do I check my first card?',
+        aliases: 'start beginner first scan language English Chinese',
+        steps: [
+            [
+                'Pick a character card',
+                'Open World Info and check which lorebooks are selected. Keep the defaults if you are unsure.',
+            ],
+            [
+                'Choose what to avoid',
+                'Select Cheating & betrayal if that is a dealbreaker. You can select several filters.',
+            ],
+            [
+                'Start with Quick scan',
+                'If chat already works, choose Use SillyTavern connection. Click Start scan, check the destination and confirm.',
+            ],
+            [
+                'Choose a report language',
+                'The globe changes the interface. On the confirmation screen, Report language can follow the interface or stay in English or Simplified Chinese. Your browser remembers the choice. Source excerpts keep their original language.',
+            ],
+        ],
+    },
+    connections: {
+        title: 'How do I connect a model?',
+        aliases: 'API key DeepSeek OpenAI Gemini provider connection test endpoint',
+        steps: [
+            [
+                'Use your chat model',
+                'Select Use SillyTavern connection. To scan with a different model, add a separate connection.',
+            ],
+            [
+                'Save a connection',
+                'Open the gear, choose Add connection, select a provider, enter a key and model, then save. Switch connections from the main panel.',
+            ],
+            [
+                'Find the model name',
+                'Click ↻ to load models or type the exact model ID. For a compatible service, copy the base URL from your provider.',
+            ],
+            [
+                'Bind an existing key',
+                'If a key says Unbound, enter the model manually first. Save and verify the provider and full URL before approving the binding.',
+            ],
+        ],
+    },
+    books: {
+        title: 'Which lorebooks should I select?',
+        aliases: 'world info WI embedded linked external refresh',
+        steps: [
+            [
+                'Start with the defaults',
+                'Embedded lorebooks travel with the card. Linked lorebooks are separate books assigned by the author. Available linked books are selected automatically.',
+            ],
+            [
+                'Add a separate book',
+                'Import it into SillyTavern, then open World Info in CardInspector. Search by title and tick each book you need.',
+            ],
+            ['Scan just the card', 'Clear the embedded and external lorebook selections.'],
+        ],
+    },
+    modes: {
+        title: 'Which scan mode should I use?',
+        aliases: 'quick full deep review cost tokens budget usage speed',
+        steps: [
+            [
+                'Quick scan for browsing',
+                'Samples key passages and makes at most two requests. A clean sample can still miss a hidden route.',
+            ],
+            [
+                'Full scan for a complete read',
+                'Sends the selected card text and lorebooks in one request. Check that your model can fit them.',
+            ],
+            [
+                'Deep review for evidence',
+                'Checks individual sources and revisits uncertain findings. Start with the overview, then expand the guide for relationships and mechanics. Impact on play covers who is affected, triggers, duration and ways to avoid an event.',
+            ],
+            [
+                'Check the cost',
+                'Quick scan usually uses fewer tokens. Open Coverage and usage for counts. Your provider’s bill shows the actual charge.',
+            ],
+        ],
+    },
+    risks: {
+        title: 'How do filters and strictness work?',
+        aliases: 'dealbreaker tag search preset strictness selection',
+        steps: [
+            [
+                'Select anything you want to avoid',
+                'Any selected risk can trigger a warning. Search by English or Chinese name, alias, tag ID or VNDB reference. Hold a tag, right-click or press F2 to see its definition.',
+            ],
+            [
+                'Decide how to treat optional routes',
+                'Edit a preset and open Strictness. Standard flags optional and uncertain findings for review. Relaxed keeps that evidence without raising the rating. Strict treats even an optional dealbreaker as a reason to avoid the card.',
+            ],
+        ],
+    },
+    waivers: {
+        title: 'How can I allow a harem but still flag betrayal?',
+        aliases: 'exception exemption scope NTR harem consent all female trigger depiction',
+        steps: [
+            [
+                'Allow consensual relationships',
+                'Keep your filters selected. Open Preferences & exceptions and allow a player-centered harem. An affair outside the agreed group can still trigger a warning.',
+            ],
+            [
+                'Allow an all-female setting',
+                'This excuses the setting alone. The scan still checks for violations of relationship agreements.',
+            ],
+            [
+                'Write your own exception',
+                'Open Custom exceptions, pick a preset and filter, and explain what you accept. Any matching exception for that filter is enough.',
+            ],
+            [
+                'Limit a filter with Scope',
+                'Select a preset, open Scope and choose a filter. For unavoidable deaths of the player or another lead, select Player, Main character and Unavoidable. Add Background task to narrow it further.',
+            ],
+            [
+                'Skip passing mentions',
+                'Choose On-page detail under Depiction. A background mention is a brief reference. A plot event occurs without showing the process. Core gameplay and Background generation are separate options. Logging alone does not count as generation.',
+            ],
+            [
+                'Combine conditions',
+                'Within a section, any checked option works. Different sections must match the same event. Add an alternative for another combination. Blank sections are unrestricted. If two presets check the same tag, one unrestricted preset keeps that tag unrestricted.',
+            ],
+            [
+                'Restore preset exceptions',
+                'Global exceptions persist across preset changes. Choose Use preset defaults to remove the overrides.',
+            ],
+        ],
+        example: 'Example exception: The event happens only in a dream and never occurs after waking.',
+    },
+    rules: {
+        title: 'How do I write a custom filter?',
+        aliases: 'keywords criteria custom rule subject time frame edit delete',
+        steps: [
+            [
+                'Describe the behavior',
+                'Searching for “ex” alone can flag returning belongings. Specify what bothers you, when it matters and what you would accept.',
+            ],
+            [
+                'Add a rule',
+                'Go to Customize filters, create or edit a preset, then open Custom rules and Add custom rule. Enter keywords or criteria, or both.',
+            ],
+            [
+                'Save both changes',
+                'Click Save rule, then Save preset. Use Custom rules again to edit or delete a rule.',
+            ],
+        ],
+        example:
+            'Name: Flirting with an ex\nCategory: Relationships\nKeywords, one per line:\nrekindled romance\nstill seeing an ex\nCriteria: Flirts with or dates an ex.\nExceptions: Returning belongings, discussing work or declining an advance.\nSubject: The player’s partner\nTime frame: After agreeing to exclusivity',
+    },
+    report: {
+        title: 'How do I read a warning?',
+        aliases: 'summary evidence citations UID warning AI Ruby verdict report language',
+        steps: [
+            [
+                'Read the explanation first',
+                'Expand AI explanation for the reason. Open Evidence and source location to check the passage yourself. Use the UID to locate a lorebook entry.',
+            ],
+            [
+                'Review recommended or Not recommended?',
+                'Review recommended can mean an optional route or uncertain evidence. Not recommended means a serious match under your selected filters and strictness.',
+            ],
+            [
+                'Check coverage',
+                'No red flags in the sample covers only the passages sampled. No red flags found means the scan found none of your selected risks. For an incomplete scan, check Coverage and usage before drawing conclusions.',
+            ],
+            [
+                'Why did a disabled entry appear?',
+                'An active Ruby task may read it directly. Check the task references under Coverage and usage.',
+            ],
+        ],
+    },
+    plans: {
+        title: 'How do I save or share presets?',
+        aliases: 'export import JSON copy duplicate hide reset',
+        steps: [
+            [
+                'Save your selection',
+                'Choose Customize filters, then Save current selection. Give it a name and select Show on main screen.',
+            ],
+            [
+                'Share a preset',
+                'Select the export boxes and choose Export selected. Your friend can import the JSON file on the management screen. Duplicate presets are skipped.',
+            ],
+            [
+                'Find a hidden button',
+                'Search for its preset name and enable Show on main screen again. Resetting the layout hides custom buttons without deleting them.',
+            ],
+        ],
+    },
+    privacy: {
+        title: 'What gets sent to the model?',
+        aliases: 'chat history privacy data provider API key secrets',
+        steps: [
+            [
+                'Selected material only',
+                'CardInspector does not read chat history. After confirmation, the model receives selected text, rules and exceptions. Disabled entries may be included.',
+            ],
+            [
+                'Check the destination',
+                'Review the connection and model before sending. For private cards, use a provider you trust.',
+            ],
+            [
+                'Where are keys stored?',
+                'Keys stay in SillyTavern’s key store. Removing a connection does not delete its key.',
+            ],
+        ],
+    },
+    faq: {
+        title: 'Why did my scan fail or miss something?',
+        aliases: 'troubleshooting error 401 429 timeout false positive false negative',
+        steps: [
+            ['Start scan is disabled', 'Wait for the card to load and select at least one active filter.'],
+            [
+                'A book is missing',
+                'Click Refresh list. Previously selected books are reselected when available. Books you manually cleared stay unchecked.',
+            ],
+            [
+                'The connection failed',
+                'Open the gear and test the current connection. For 401, check the key and model access. For 429, check quota and request rate. If only large cards time out, select fewer books.',
+            ],
+            [
+                'The scan missed a route',
+                'Check whether another lorebook contains the event. If all sources are selected, try Full scan or Deep review.',
+            ],
+            [
+                'A rejected advance was flagged',
+                'Add an exception to the relevant tag, such as “A one-sided advance that the character clearly rejects does not count as flirting.”',
+            ],
+        ],
+    },
+};

@@ -1,3 +1,4 @@
+import { ruleLabel, groupName } from './tag-display.js';
 import { locationOf } from '../domain/detect.js';
 import { summary, judgement, heading } from './semantic.js';
 import { levels } from '../domain/profiles.js';
@@ -98,7 +99,13 @@ export function showReport(root, report, back) {
         const rule = items[0].rule;
         root.append(
             disclosure(
-                [heading(items[0]), levels[rule.severity], rule.category, rule.label, items.length + ' 处']
+                [
+                    heading(items[0]),
+                    levels[rule.severity],
+                    groupName(rule.category),
+                    ruleLabel(rule),
+                    items.length + ' 处',
+                ]
                     .filter(Boolean)
                     .join('  /  '),
                 () => {

@@ -48,7 +48,7 @@ export async function decisionAnalysis({
         return quickAnalysis({ report, plan, route, rules, signal, policy, timeout, progress });
     const single = plan.mode === 'oneshot';
     const packet = decisionPacket(plan.units, report.hits, single ? Infinity : undefined);
-    const messages = decisionMessages(packet, rules, plan.mode);
+    const messages = decisionMessages(packet, rules, plan.mode, null, route.reportLanguage);
     const meter = budget(plan.probe);
     const size = messages.reduce((n, m) => n + m.content.length, 0);
     const incomplete = (message) => ({

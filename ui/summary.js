@@ -1,9 +1,10 @@
-import { describeImpact } from '../domain/dimensions.js';
+import { reportCopy } from './report-copy.js';
+import { tr, reportLanguageChoice, setReportLanguage } from './locale.js';
 import { insightView } from './insights.js';
 import { helpButton } from './help.js';
 import { levels } from '../domain/rating.js';
 import { allowances } from '../domain/policy.js';
-import { el, button, row } from './dom.js';
+import { el, button, row, select } from './dom.js';
 import { location } from './deep.js';
 import { states, tagRows, explanationsFor, groupEvidence, headline, scopeNote } from './report-model.js';
 const fields = {
@@ -16,7 +17,8 @@ const fields = {
     creator_notes: '作者备注',
     post_history_instructions: '历史后指令',
 };
-function feedback(result, key, title) {
+function feedback(copyText, result, key, title) {
+    const { t } = copyText;
     const marks = (result.localMarks ??= new Set());
     const control = button('', () => {
         if (marks.has(key)) marks.delete(key);
@@ -24,38 +26,44 @@ function feedback(result, key, title) {
         refresh();
     });
     function refresh() {
-        control.textContent = marks.has(key) ? '取消标记 · ' + title : '标记' + title;
+        control.textContent = marks.has(key) ? t('取消标记 · ') + title : t('标记') + title;
         control.setAttribute('aria-pressed', String(marks.has(key)));
     }
     refresh();
     return control;
 }
-function appendExplanations(parent, group) {
-    const notes = explanationsFor(group);
+function appendExplanations(copyText, parent, group) {
+    const { t, label: ruleLabel } = copyText;
+    const notes = explanationsFor(
+        group.filter((h) => !['T166', 'T299'].includes(h.rule.id)),
+        ruleLabel,
+    );
     if (!notes.length) return;
     const fold = el('details', '', 'ci-reasons');
-    fold.append(el('summary', 'AI 判定说明' + (notes.length > 1 ? ' · ' + notes.length : '')));
+    fold.append(el('summary', t('AI 判定说明') + (notes.length > 1 ? ' · ' + notes.length : '')));
     for (const { text, labels } of notes) {
-        if (group.length > 1) fold.append(el('small', labels.join('、')));
-        fold.append(el('p', text, 'ci-explanation'));
+        if (group.length > 1) fold.append(el('small', labels.join(t('、'))));
+        fold.append(el('p', copyText.explanation(text), 'ci-explanation'));
     }
     parent.append(fold);
 }
-function copyPosition(fragment, start, end) {
-    const copy = button('复制位置', async () => {
+function copyPosition(copyText, fragment, start, end) {
+    const { t } = copyText;
+    const copy = button(t('复制位置'), async () => {
         try {
             await navigator.clipboard.writeText(
                 fragment.id + ' · ' + fragment.path + ' [' + start + ',' + end + ')',
             );
-            copy.textContent = '已复制位置';
+            copy.textContent = t('已复制位置');
         } catch {
-            copy.textContent = '请手动复制上方位置';
+            copy.textContent = t('请手动复制上方位置');
         }
     });
     return copy;
 }
 
-function evidence(group, at, tasks, result, copies) {
+function evidence(copyText, group, at, tasks, result, copies) {
+    const { t, label: ruleLabel } = copyText;
     const hit = group[0];
     const { fragment: f, start, end } = hit;
     const box = el('details');
@@ -64,65 +72,73 @@ function evidence(group, at, tasks, result, copies) {
     const greeting = standard && f.path.match(/^\/data\/alternate_greetings\/(\d+)$/);
     const places = [f, ...(copies?.get(f) ?? [])];
     const where =
-        field ||
+        (field && t(field)) ||
         (greeting
-            ? '备选开场 ' + (Number(greeting[1]) + 1)
+            ? t('备选开场 ') + (Number(greeting[1]) + 1)
             : places
                   .map((place) =>
                       at(place)
                           .replace(/ \/ content$/, '')
-                          .replace(/ \/ content〔禁用〕$/, '〔禁用〕'),
+                          .replace(/ \/ content(〔禁用〕| \[disabled\])$/, '$1'),
                   )
-                  .join('、'));
+                  .join(t('、')));
     const linked = tasks.filter((t) => t.enabled && (t.prompts.includes(f) || t.inputs.includes(f)));
-    const hint = linked.length ? ' · Ruby 后台引用' : '';
+    const hint = linked.length ? t(' · Ruby 后台引用') : '';
     const line = f.text.slice(0, start).split('\n').length;
     const card = el('article', '', 'ci-finding');
-    for (const { state, labels } of tagRows(group)) {
+    for (const { state, labels } of tagRows(group, ruleLabel)) {
         const line = el('div', '', 'ci-hit');
-        line.append(el('small', states[state] ?? state));
+        line.append(el('small', t(states[state] ?? state)));
         for (const label of labels) line.append(el('span', label, 'ci-risk-tag'));
         card.append(line);
     }
-    card.append(el('small', where + ' · 第 ' + line + ' 行' + hint, 'ci-place'));
+    card.append(el('small', where + t(' · 第 {line} 行', { line: line }) + hint, 'ci-place'));
     const scopes = new Set(
         group
             .filter((h) => h.impact)
             .map(
                 (h) =>
-                    h.rule.label + ' · ' + describeImpact(h.impact) + (h.rangeUnknown ? ' · 范围待核' : ''),
+                    ruleLabel(h.rule) +
+                    ' · ' +
+                    copyText.impact(h.impact) +
+                    (h.rangeUnknown ? t(' · 范围待核') : ''),
             ),
     );
     for (const text of scopes) card.append(el('div', text, 'ci-impact'));
-    appendExplanations(card, group);
-    const summary = el('summary', f.format ? '定位与反馈' : '依据与原文位置');
+    const protectedFinding = group.some((h) => ['T166', 'T299'].includes(h.rule.id));
+    if (protectedFinding) card.append(el('small', t('涉及未成年人安全，仅显示风险类别和位置。')));
+    else appendExplanations(copyText, card, group);
+    const summary = el('summary', f.format ? t('定位与反馈') : t('依据与原文位置'));
     box.className = 'ci-evidence';
     box.append(summary);
     card.append(box);
     box.ontoggle = () => {
         box.replaceChildren(summary);
         if (!box.open) return;
-        if (linked.length) box.append(el('p', '已启用的后台任务可能读取此处，详见「查看后台关联」。'));
+        if (linked.length) box.append(el('p', t('已启用的后台任务可能读取此处，详见「查看后台关联」。')));
         const related = new Set();
         const feedbackKeys = new Map();
         for (const item of group) {
-            const prefix = group.length > 1 ? item.rule.label + ' · ' : '';
-            if (!item.summary)
+            const prefix = group.length > 1 ? ruleLabel(item.rule) + ' · ' : '';
+            if (!protectedFinding && !item.summary)
                 box.append(
-                    el('p', prefix + (f.format ? '扩展中的字面线索，仅做本地检查。' : '暂无判定摘要。')),
+                    el(
+                        'p',
+                        prefix + (f.format ? t('扩展中的字面线索，仅做本地检查。') : t('暂无判定摘要。')),
+                    ),
                 );
             for (const extra of item.support?.slice(1) ?? []) {
                 const lineNumber = extra.fragment.text.slice(0, extra.start).split('\n').length;
                 for (const source of [extra.fragment, ...(copies?.get(extra.fragment) ?? [])])
-                    related.add(at(source) + ' · 第 ' + lineNumber + ' 行');
+                    related.add(at(source) + t(' · 第 {line} 行', { line: lineNumber }));
             }
-            feedbackKeys.set(item.rule.label, item);
+            feedbackKeys.set(ruleLabel(item.rule), item);
         }
-        for (const place of related) box.append(el('div', '关联依据 · ' + place));
+        for (const place of related) box.append(el('div', t('关联依据 · ') + place));
         box.append(
             row(
                 ...[...feedbackKeys].map(([label, item]) =>
-                    feedback(result, item, feedbackKeys.size > 1 ? label + '误报' : '误报'),
+                    feedback(copyText, result, item, feedbackKeys.size > 1 ? label + t('误报') : t('误报')),
                 ),
             ),
         );
@@ -131,10 +147,11 @@ function evidence(group, at, tasks, result, copies) {
             box.append(
                 row(
                     el('small', place.id + ' · ' + place.path + ' · ' + start + '–' + end),
-                    copyPosition(place, start, end),
+                    copyPosition(copyText, place, start, end),
                 ),
             );
-        const reveal = button('查看原文片段（可能剧透或含敏感内容）', () => {
+        if (protectedFinding) return;
+        const reveal = button(t('查看原文片段（可能剧透或含敏感内容）'), () => {
             const text = el('pre');
             text.append(
                 f.text.slice(Math.max(0, start - 60), start),
@@ -147,16 +164,17 @@ function evidence(group, at, tasks, result, copies) {
     };
     return card;
 }
-function coverageDetails({ rows, initial, remaining, review }) {
+function coverageDetails(copyText, { rows, initial, remaining, review }) {
+    const { t } = copyText;
     const panel = el('details');
-    const kinds = { field: '角色字段', entry: '书目', task: 'Ruby 任务' };
+    const kinds = { field: t('角色字段'), entry: t('书目'), task: t('Ruby 任务') };
 
     const status = {
-        read: '已核对',
-        record: '记录',
-        conditional: '条件推进',
-        generate: '主动生成',
-        uncertain: '待核',
+        read: t('已核对'),
+        record: t('记录'),
+        conditional: t('条件推进'),
+        generate: t('主动生成'),
+        uncertain: t('待核'),
     };
     const counts = Object.entries(kinds).map(([kind, name]) => {
         const items = rows.filter((r) => r.kind === kind);
@@ -166,11 +184,11 @@ function coverageDetails({ rows, initial, remaining, review }) {
         el('summary', counts.join(' · ')),
         el(
             'p',
-            '首轮通过 ' +
+            t('首轮通过 ') +
                 initial +
-                ' 项，补查通过 ' +
+                t(' 项，补查通过 ') +
                 (rows.length - initial - remaining.length) +
-                ' 项。引用已核对不代表风险无遗漏。',
+                t(' 项。引用已核对不代表风险无遗漏。'),
         ),
     );
     const display = (id) => {
@@ -181,17 +199,17 @@ function coverageDetails({ rows, initial, remaining, review }) {
         panel.append(
             el(
                 'p',
-                '定向复核通过 ' +
+                t('定向复核通过 ') +
                     review.verified.length +
                     '/' +
                     review.selected.length +
-                    ' 项，更新 ' +
+                    t(' 项，更新 ') +
                     review.changes.length +
-                    ' 项。' +
+                    t(' 项。') +
                     (review.changes.length
-                        ? '更新编号 ' + review.changes.map(display).join('、') + '。'
+                        ? t('更新编号 ') + review.changes.map(display).join(t('、')) + t('。')
                         : '') +
-                    (review.skipped ? '另有 ' + review.skipped + ' 项超出复核上限，仅保留初审。' : ''),
+                    (review.skipped ? t('另有 ') + review.skipped + t(' 项超出复核上限，仅保留初审。') : ''),
             ),
         );
     for (const diff of review?.disagreements ?? []) {
@@ -199,11 +217,11 @@ function coverageDetails({ rows, initial, remaining, review }) {
             el(
                 'small',
                 diff.id +
-                    ' 用途有分歧，初审为' +
+                    t(' 用途有分歧，初审为') +
                     status[diff.initial] +
-                    '，复核为' +
+                    t('，复核为') +
                     status[diff.second] +
-                    '。',
+                    t('。'),
             ),
         );
     }
@@ -212,44 +230,51 @@ function coverageDetails({ rows, initial, remaining, review }) {
             el(
                 'p',
                 display(item.id) +
-                    (item.prompts?.length ? ' → ' + item.prompts.map(display).join('、') : '') +
-                    (item.manual ? ' · 手动' : item.gated ? ' · 有触发门槛' : '') +
+                    (item.prompts?.length ? ' → ' + item.prompts.map(display).join(t('、')) : '') +
+                    (item.manual ? t(' · 手动') : item.gated ? t(' · 有触发门槛') : '') +
                     ' · ' +
-                    (status[item.type] ?? '未验证'),
+                    (status[item.type] ?? t('未验证')),
             ),
         );
     }
     return panel;
 }
-function diagnostics(root, result, report, at, riskLabels) {
+function diagnostics(copyText, root, result, report, at, riskLabels) {
+    const { t, label: ruleLabel } = copyText;
     const { limits, excluded } = result;
     const categories = result.categories?.filter((item) => !riskLabels || riskLabels.has(item.label));
     if (categories?.length) {
         const section = el('details');
 
-        section.append(el('summary', '分类结果 · ' + categories.length + ' 项'));
+        section.append(el('summary', t('分类结果 · ') + categories.length + t(' 项')));
         for (const item of categories)
-            section.append(el('p', item.label + ' · ' + (states[item.state] ?? item.state)));
+            section.append(el('p', ruleLabel(item) + ' · ' + t(states[item.state] ?? item.state)));
         root.append(section);
     }
     if (report.degraded?.length)
-        root.append(el('p', '本地辅助分析 · ' + [...new Set(report.degraded)].join(' · ')));
+        root.append(
+            el('p', t('本地辅助分析 · ') + [...new Set(report.degraded)].map(copyText.notice).join(' · ')),
+        );
     const notes = [...new Set([...limits, ...(report.notes ?? [])])];
-    if (notes.length) root.append(el('p', notes.join(' · ')));
-    root.append(el('small', '已选 ' + report.sources.length + ' 个来源 · 模型排除 ' + excluded + ' 处'));
+    if (notes.length) root.append(el('p', notes.map(copyText.notice).join(' · ')));
+    root.append(
+        el('small', t('已选 ') + report.sources.length + t(' 个来源 · 模型排除 ') + excluded + t(' 处')),
+    );
     const receipt = result.decision?.receipt;
     if (receipt)
-        root.append(el('p', '抽查回执 · 已确认 ' + receipt.received + ' / ' + receipt.expected + ' 项材料'));
-    if (result.coverage) root.append(coverageDetails(result.coverage));
+        root.append(
+            el('p', t('抽查回执 · 已确认 ') + receipt.received + ' / ' + receipt.expected + t(' 项材料')),
+        );
+    if (result.coverage) root.append(coverageDetails(copyText, result.coverage));
     if (result.usage) {
         const u = result.usage;
         if (result.expected) {
             const names = {
-                extract: '摘录',
-                blind: '盲读',
-                support: '成立依据',
-                counter: '反证',
-                verdict: '裁决',
+                extract: t('摘录'),
+                blind: t('盲读'),
+                support: t('成立依据'),
+                counter: t('反证'),
+                verdict: t('裁决'),
             };
             const coverage = Object.entries(result.expected)
                 .filter(([, n]) => n)
@@ -261,9 +286,9 @@ function diagnostics(root, result, report, at, riskLabels) {
                         (stage?.validated ?? 0) +
                         '/' +
                         n +
-                        '（复用 ' +
+                        t('（复用 ') +
                         (stage?.cached ?? 0) +
-                        '）'
+                        t('）')
                     );
                 });
             root.append(el('small', coverage.join(' · ')));
@@ -271,30 +296,31 @@ function diagnostics(root, result, report, at, riskLabels) {
         root.append(
             el(
                 'p',
-                u.calls +
-                    ' 次请求 · ' +
-                    (u.missing ? '用量不完整' : u.inputTokens + u.outputTokens + ' Token') +
-                    (result.reasons?.length ? ' · 复核依据 ' + result.reasons.join('、') : ''),
+                copyText.requests(u.calls) +
+                    (u.missing ? t('用量不完整') : u.inputTokens + u.outputTokens + t(' Token')) +
+                    (result.reasons?.length
+                        ? t(' · 复核依据 ') + result.reasons.map(copyText.notice).join(t('、'))
+                        : ''),
             ),
         );
     }
     if (result.exempt?.length) {
         const section = el('details');
-        section.append(el('summary', '已排除 ' + result.exempt.length + ' 处（范围或豁免）'));
+        section.append(el('summary', t('已排除 ') + result.exempt.length + t(' 处（范围或豁免）')));
         for (const h of result.exempt) {
             section.append(
                 el(
                     'p',
-                    h.rule.label +
+                    ruleLabel(h.rule) +
                         ' · ' +
                         (h.exception === 'outside'
-                            ? '范围外 · ' + describeImpact(h.impact)
-                            : allowances[h.exception]) +
+                            ? t('范围外 · ') + copyText.impact(h.impact)
+                            : t(allowances[h.exception])) +
                         ' · ' +
                         at(h.fragment),
                 ),
             );
-            appendExplanations(section, [h]);
+            appendExplanations(copyText, section, [h]);
         }
         root.append(section);
     }
@@ -306,51 +332,56 @@ export function summary(
     report,
     { back, repair, deep, fullCheck, onlyLikes = false, riskLabels, strictness = 'standard' },
 ) {
-    const at = location(report);
+    const copyText = reportCopy(result.reportLanguage);
+    const { t } = copyText;
+    const at = location(report, t);
     const events = groupEvidence(result.findings, strictness, report.copies);
     const [title, tone] = headline(result, onlyLikes, strictness);
     const hero = el('div', '', 'ci-verdict ci-' + tone);
-    const heading = el('h3', title);
+    const heading = el('h3', t(title));
+    hero.lang = copyText.locale;
     heading.tabIndex = -1;
     hero.append(row(heading, helpButton('report')));
-    if (onlyLikes) hero.append(el('div', '本次只查喜好，未进行避雷判断。'));
+    if (onlyLikes) hero.append(el('div', t('本次只查喜好，未进行避雷判断。')));
     if (events.length) {
         const labels = new Set(result.findings.map((h) => h.rule.id));
-        hero.append(el('div', labels.size + ' 个标签 · ' + events.length + ' 处证据'));
+        hero.append(el('div', copyText.stats(labels.size, events.length)));
     }
     if (tone === 'clear' && events.length)
-        hero.append(el('small', '宽松模式保留可选分支和待核线索，未计入评级。'));
-    hero.append(el('small', (onlyLikes ? '' : levels[strictness] + ' · ') + scopeNote(result)));
+        hero.append(el('small', t('宽松模式保留可选分支和待核线索，未计入评级。')));
+    hero.append(el('small', (onlyLikes ? '' : t(levels[strictness]) + ' · ') + scopeNote(result, t)));
     root.replaceChildren(hero);
     const outside = result.exempt?.filter((h) => h.exception === 'outside').length;
-    if (outside) root.append(el('small', outside + ' 处不在所选范围内，可在「检查范围与用量」查看。'));
-    if (result.insights) root.append(insightView(result.insights, at));
-    if (result.errors.length) root.append(el('p', result.errors.join(' · '), 'ci-warning'));
+    if (outside) root.append(el('small', outside + t(' 处不在所选范围内，可在「检查范围与用量」查看。')));
+    if (result.insights) root.append(insightView(result.insights, at, copyText));
+    if (result.errors.length)
+        root.append(el('p', result.errors.map(copyText.notice).join(' · '), 'ci-warning'));
     const list = el('div', '', 'ci-findings');
     let n = 0;
-    const more = button('查看更多位置', next);
+    const more = button(t('查看更多位置'), next);
     function next() {
         more.remove();
         for (const group of events.slice(n, n + 10))
-            list.append(evidence(group, at, report.deep.ruby.tasks, result, report.copies));
+            list.append(evidence(copyText, group, at, report.deep.ruby.tasks, result, report.copies));
         n += 10;
         if (n < events.length) list.append(more);
     }
     next();
     root.append(list);
-    root.append(row(button('返回选材', back), ...(fullCheck ? [button('进行全量检查', fullCheck)] : [])));
+    root.append(
+        row(button(t('返回选材'), back), ...(fullCheck ? [button(t('进行全量检查'), fullCheck)] : [])),
+    );
     const info = el('details', '', 'ci-report-info');
     const u = result.usage;
-    const cost =
-        u && !u.missing ? ' · ' + (u.inputTokens + u.outputTokens).toLocaleString('zh-CN') + ' Token' : '';
-    info.append(el('summary', '检查范围与用量' + cost));
-    diagnostics(info, result, report, at, riskLabels);
-    appendExplanations(info, result.matches ?? []);
+    const cost = u && !u.missing ? ' · ' + copyText.number(u.inputTokens + u.outputTokens) + t(' Token') : '';
+    info.append(el('summary', t('检查范围与用量') + cost));
+    diagnostics(copyText, info, result, report, at, riskLabels);
+    appendExplanations(copyText, info, result.matches ?? []);
     const tools = el('details', '', 'ci-report-info');
     tools.append(
-        el('summary', '后台关联与复查'),
-        row(button('查看后台关联', deep), ...(onlyLikes ? [] : [button('修正工作台', repair)])),
-        row(feedback(result, 'miss', '漏报'), el('small', '标记仅供本次复查，不上传。')),
+        el('summary', t('后台关联与复查')),
+        row(button(t('查看后台关联'), deep), ...(onlyLikes ? [] : [button(t('修正工作台'), repair)])),
+        row(feedback(copyText, result, 'miss', t('漏报')), el('small', t('标记仅供本次复查，不上传。'))),
     );
     root.append(info, tools);
     heading.focus({ preventScroll: true });
@@ -365,67 +396,86 @@ export function consent(root, title, plan, signal) {
             signal.removeEventListener('abort', stop);
             resolve(value);
         };
+        const language = select(
+            [
+                ['auto', tr('跟随界面')],
+                ['zh', '简体中文'],
+                ['en', 'English'],
+            ],
+            reportLanguageChoice(),
+            setReportLanguage,
+        );
+        language.setAttribute('aria-label', tr('报告语言'));
         root.replaceChildren(
-            el('h3', '确认 AI 检查'),
+            el('h3', tr('确认 AI 检查')),
             el('p', title),
+            row(el('span', tr('报告语言')), language),
             el(
                 'p',
-                '将经酒馆发送所选卡与世界书的标准文本（含禁用条目）、雷点规则及关联编号。不读取聊天，不发送额外提取的扩展脚本。',
+                tr(
+                    '将经酒馆发送所选卡与世界书的标准文本（含禁用条目）、雷点规则及关联编号。不读取聊天，不发送额外提取的扩展脚本。',
+                ),
             ),
             el(
                 'p',
                 plan.mode
-                    ? '本次最多 ' +
+                    ? tr('本次最多 ') +
                           plan.requests +
-                          ' 次请求，累计输入上限 ' +
+                          tr(' 次请求，累计输入上限 ') +
                           plan.chars +
-                          ' 字符，输出上限 ' +
+                          tr(' 字符，输出上限 ') +
                           plan.output +
                           (plan.mode === 'avoid'
-                              ? ' Token。首轮最多 ' +
+                              ? tr(' Token。首轮最多 ') +
                                 plan.sampleChars +
-                                ' 输入字符。遇到疑点或回执异常时最多补查一次，最多 ' +
+                                tr(' 输入字符。遇到疑点或回执异常时最多补查一次，最多 ') +
                                 plan.reviewChars +
-                                ' 输入字符。不会自动升级到全量。'
+                                tr(' 输入字符。不会自动升级到全量。')
                               : plan.mode === 'oneshot'
-                                ? ' Token。一次发送所选角色文本、世界书和 Ruby 关联，脚本正文不发送。不拆分、不补查、不重试。大卡可能超出模型上下文或产生较高费用。'
+                                ? tr(
+                                      ' Token。一次发送所选角色文本、世界书和 Ruby 关联，脚本正文不发送。不拆分、不补查、不重试。大卡可能超出模型上下文或产生较高费用。',
+                                  )
                                 : plan.probe
-                                  ? ' Token。首轮最多 ' +
+                                  ? tr(' Token。首轮最多 ') +
                                     plan.probe.output +
                                     ' Token。' +
                                     (plan.mode === 'avoid'
-                                        ? '发现可靠绝对雷点可提前结束。'
-                                        : '按标签分别检查。') +
-                                    '证据不足时自动转入全面审查，已计入上限，可能产生费用，仅本次授权。'
+                                        ? tr('发现可靠绝对雷点可提前结束。')
+                                        : tr('按标签分别检查。')) +
+                                    tr('证据不足时自动转入全面审查，已计入上限，可能产生费用，仅本次授权。')
                                   : ['coverage', 'focused'].includes(plan.mode)
-                                    ? ' Token。首轮最多 ' +
+                                    ? tr(' Token。首轮最多 ') +
                                       plan.first +
-                                      '，单次补查最多 ' +
+                                      tr('，单次补查最多 ') +
                                       plan.fill +
-                                      ' Token。补查包含关联内容，可能产生额外费用，仅本次授权。' +
+                                      tr(' Token。补查包含关联内容，可能产生额外费用，仅本次授权。') +
                                       (plan.audit
-                                          ? '最后用笔记、相关片段和后台关联生成玩法与影响解析，最多追加一次，已计入上限。'
+                                          ? tr(
+                                                '最后用笔记、相关片段和后台关联生成玩法与影响解析，最多追加一次，已计入上限。',
+                                            )
                                           : '') +
                                       (plan.extra
-                                          ? '标签初筛后对最多 ' +
+                                          ? tr('标签初筛后对最多 ') +
                                             plan.reviewLimit +
-                                            ' 个疑点定向复核，已计入上限。'
+                                            tr(' 个疑点定向复核，已计入上限。')
                                           : '')
-                                    : ' Token。仅在额度内重试一次临时故障。可能产生费用，仅本次授权。') +
+                                    : tr(' Token。仅在额度内重试一次临时故障。可能产生费用，仅本次授权。')) +
                           (plan.intensive
-                              ? '按来源分批。同一面板取消或失败后，重新选择相同内容并开始，可复用已验证步骤。每次重新裁决。关闭面板清空缓存。'
+                              ? tr(
+                                    '按来源分批。同一面板取消或失败后，重新选择相同内容并开始，可复用已验证步骤。每次重新裁决。关闭面板清空缓存。',
+                                )
                               : plan.hybrid
-                                ? '混合模式按需复核，思考开关仅适用于 DeepSeek。'
+                                ? tr('混合模式按需复核，思考开关仅适用于 DeepSeek。')
                                 : '')
-                    : '本次约 ' +
+                    : tr('本次约 ') +
                           plan.chars +
-                          ' 字符，最多 ' +
+                          tr(' 字符，最多 ') +
                           plan.batches.length +
-                          ' 次请求，可能产生费用。本面板内再次检查相同接口和模型时不再询问。',
+                          tr(' 次请求，可能产生费用。本面板内再次检查相同接口和模型时不再询问。'),
             ),
             row(
-                button('确认发送', () => answer(true), 'ci-primary'),
-                button('取消', () => answer(false)),
+                button(tr('确认发送'), () => answer(true), 'ci-primary'),
+                button(tr('取消'), () => answer(false)),
             ),
         );
     });

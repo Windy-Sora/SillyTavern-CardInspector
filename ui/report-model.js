@@ -33,37 +33,37 @@ export function headline(result, onlyLikes, strictness = 'standard') {
     return [partial ? '抽查未发现雷点' : result.findings.length ? '当前标准下无雷点' : '无雷点', 'clear'];
 }
 
-export function scopeNote({ decision: d, complete, limits }) {
-    if (d?.failed) return '快速检查未能完成，未自动转为全量检查。';
+export function scopeNote({ decision: d, complete, limits }, t = (value) => value) {
+    if (d?.failed) return t('快速检查未能完成，未自动转为全量检查。');
     if (d?.mode === 'oneshot')
-        return '已一次提交全部 ' + d.sent + ' 段。' + (d.all ? '' : '模型未确认完整覆盖。');
-    if (d?.fallback) return '初筛证据不足，已转入全面审查。';
-    if (d?.early) return '已提交 ' + d.sent + '/' + d.total + ' 段，命中后提前结束。';
-    if (d?.sampled && !d.all) return '仅抽查 ' + d.sent + '/' + d.total + ' 段，未查部分仍可能有遗漏。';
-    if (!complete) return '部分内容未能核对，不能排除其他风险。';
-    if (limits?.length) return '部分内容只能静态检查，详见下方检查范围。';
-    if (d?.mode === 'avoid') return '快速避雷 · 已核对所选材料，仅列代表性结果。';
-    return '已核对所选材料。';
+        return t('已一次提交全部 ') + d.sent + t(' 段。') + (d.all ? '' : t('模型未确认完整覆盖。'));
+    if (d?.fallback) return t('初筛证据不足，已转入全面审查。');
+    if (d?.early) return t('已提交 ') + d.sent + '/' + d.total + t(' 段，命中后提前结束。');
+    if (d?.sampled && !d.all) return t('仅抽查 ') + d.sent + '/' + d.total + t(' 段，未查部分仍可能有遗漏。');
+    if (!complete) return t('部分内容未能核对，不能排除其他风险。');
+    if (limits?.length) return t('部分内容只能静态检查，详见下方检查范围。');
+    if (d?.mode === 'avoid') return t('快速避雷 · 已核对所选材料，仅列代表性结果。');
+    return t('已核对所选材料。');
 }
 
 // A model may reuse one explanation across tags referring to the same passage.
-export function explanationsFor(group) {
+export function explanationsFor(group, label = (rule) => rule.label) {
     const labelsByText = new Map();
     for (const { rule, summary } of group) {
         if (typeof summary !== 'string' || !summary.trim()) continue;
         const text = summary.trim();
         if (!labelsByText.has(text)) labelsByText.set(text, new Set());
-        labelsByText.get(text).add(rule.label);
+        labelsByText.get(text).add(label(rule));
     }
     return Array.from(labelsByText, ([text, labels]) => ({ text, labels: [...labels] }));
 }
 
 // Render a rule once per state without losing its other explanations or references.
-export function tagRows(group) {
+export function tagRows(group, label = (rule) => rule.label) {
     const rows = new Map();
     for (const { state, rule } of group) {
         if (!rows.has(state)) rows.set(state, new Set());
-        rows.get(state).add(rule.label);
+        rows.get(state).add(label(rule));
     }
     return [...rows].map(([state, labels]) => ({ state, labels: [...labels] }));
 }

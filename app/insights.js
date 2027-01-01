@@ -39,7 +39,13 @@ export async function deepAnalysis(options) {
     }
     const meter = budget(synthesis);
     try {
-        const { messages, sources } = insightPacket(notes, result, plan.units, synthesis.chars);
+        const { messages, sources } = insightPacket(
+            notes,
+            result,
+            plan.units,
+            synthesis.chars,
+            route.reportLanguage,
+        );
         meter.charge(
             messages.reduce((n, m) => n + m.content.length, 0),
             synthesis.output,

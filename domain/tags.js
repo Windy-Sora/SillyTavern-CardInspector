@@ -1,3 +1,4 @@
+import { englishGroups, englishTags } from './tag-en.js';
 import { entries, presets } from './tag-data.js';
 
 export const choices = { like: '喜欢', accept: '能接受', warn: '提醒我', block: '绝对雷', ignore: '不关心' };
@@ -45,16 +46,70 @@ export function tagGuidance(key) {
     const tag = byId.get(legacyTag(key) ?? key);
     return tag?.clarify ? tag.meaning + '。' + tag.boundary + '。' : undefined;
 }
+// Index only labels, aliases, groups and identifiers. Definitions contain exclusions
+// and would return unrelated results (e.g. a tag explaining why something is not NTR).
+function fold(text) {
+    return text
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/[’‘]/g, "'")
+        .replace(/[‐‑‒–—_\-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function searchFields(fields) {
+    const text = fields.join(' ');
+    return { text, words: new Set(text.split(/[^a-z0-9]+/)) };
+}
+
+function queryTerms(input) {
+    return input
+        .split(' ')
+        .filter(Boolean)
+        .map((term) => ({
+            term,
+            whole: /^(?:[a-z]{1,3}|t\d{3}|[gi]\d+)$/u.test(term),
+        }));
+}
+
+// Short acronyms like NTR must not match the middle of "control".
+function matches({ text, words }, terms) {
+    return terms.every(({ term, whole }) => (whole ? words.has(term) : text.includes(term)));
+}
+
+export function matchesTagText(query, fields) {
+    return matches(searchFields(fields.filter(Boolean).map(fold)), queryTerms(fold(query)));
+}
+
+const index = tags.map((tag) => {
+    const en = englishTags.get(tag.id);
+    const names = [tag.id, tag.name, en?.name].filter(Boolean).map(fold);
+    const aliases = [tag.aliases, en?.aliases, tag.refs.replaceAll('~', '')]
+        .filter(Boolean)
+        .flatMap((s) => s.split(/[,、]| (?=[gi]\d)/))
+        .map(fold);
+    const fields = [...names, ...aliases, fold(tag.group), fold(englishGroups[tag.group] ?? '')];
+    if (tag.group === 'NTR与背叛') fields.push('牛头人', '绿帽');
+    return { tag, names, aliases, ...searchFields(fields) };
+});
+
 export function searchTags(query, group = '', selected = null) {
-    const terms = query.normalize('NFKC').trim().toLowerCase().split(/\s+/);
-    return tags.filter((t) => {
-        if ((group && group !== t.group) || (selected && !selected[t.id])) return false;
-        const text = [t.id, t.group, t.name, t.aliases, t.refs, t.group === 'NTR与背叛' ? '牛头人 绿帽' : '']
-            .join(' ')
-            .normalize('NFKC')
-            .toLowerCase();
-        return terms.every((term) => text.includes(term));
-    });
+    const input = fold(query);
+    const terms = queryTerms(input);
+    const exact = [],
+        alias = [],
+        other = [];
+    for (const entry of index) {
+        const { tag, names, aliases } = entry;
+        if (group && tag.group !== group && englishGroups[tag.group] !== group) continue;
+        if (selected && !selected[tag.id]) continue;
+        if (!matches(entry, terms)) continue;
+        if (input && names.includes(input)) exact.push(tag);
+        else if (input && aliases.includes(input)) alias.push(tag);
+        else other.push(tag);
+    }
+    return [...exact, ...alias, ...other];
 }
 export function readTags(input = {}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('标签偏好无效');

@@ -1,3 +1,4 @@
+import { tr } from './locale.js';
 import { helpButton } from './help.js';
 import { el, button, row } from './dom.js';
 
@@ -15,20 +16,20 @@ export function editRule(parent, original, submit) {
     const box = el('dialog', '', 'ci-panel ci-editor ci-rule-editor');
     const fields = {};
     box.append(
-        row(el('h3', '自定义雷点'), helpButton('rules')),
-        el('p', '本地仅匹配字面词。语义复核时会将判断标准、例外、对象和时间一并发送给模型。'),
+        row(el('h3', tr('自定义雷点')), helpButton('rules')),
+        el('p', tr('本地仅匹配字面词。语义复核时会将判断标准、例外、对象和时间一并发送给模型。')),
     );
     for (const [key, title] of Object.entries({
-        label: '名称 *',
-        category: '分类',
-        hints: '匹配词或判断标准至少填一项 · 每行一个，最多 20 个',
-        definition: '判断标准',
-        exclusions: '例外',
-        subject: '对象',
-        time: '时间范围',
+        label: tr('名称 *'),
+        category: tr('分类'),
+        hints: tr('匹配词或判断标准至少填一项 · 每行一个，最多 20 个'),
+        definition: tr('判断标准'),
+        exclusions: tr('例外'),
+        subject: tr('对象'),
+        time: tr('时间范围'),
     })) {
         const input = el(['hints', 'definition', 'exclusions'].includes(key) ? 'textarea' : 'input');
-        input.placeholder = examples[key];
+        input.placeholder = tr(examples[key]);
         input.value = key === 'hints' ? (original?.hints.join('\n') ?? '') : (original?.[key] ?? '');
         fields[key] = input;
         const wrapper = el('label', title);
@@ -38,7 +39,7 @@ export function editRule(parent, original, submit) {
     box.append(
         row(
             button(
-                '保存规则',
+                tr('保存规则'),
                 () => {
                     const rule = Object.fromEntries(
                         Object.entries(fields).map(([k, v]) => [k, v.value.trim()]),
@@ -53,7 +54,7 @@ export function editRule(parent, original, submit) {
                 },
                 'ci-primary',
             ),
-            button('取消', () => box.close()),
+            button(tr('取消'), () => box.close()),
         ),
     );
     parent.append(box);
