@@ -1,3 +1,4 @@
+import { RequestError } from '../domain/request-error.js';
 // Use the host's isolated text completion service. Do not call generate(), inject chat history or run tools.
 export async function textRoute(
     ctx,
@@ -44,7 +45,8 @@ export async function textRoute(
             const first = reply?.choices?.[0];
             const content =
                 first?.text ?? first?.message?.content ?? reply?.results?.[0]?.text ?? reply?.response;
-            if (typeof content !== 'string' || !content.trim()) throw Error('文本补全未返回有效内容');
+            if (typeof content !== 'string' || !content.trim())
+                throw new RequestError('文本补全未返回有效内容。');
             return {
                 choices: [
                     {

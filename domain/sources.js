@@ -17,6 +17,8 @@ const fields = [
 
 export function extract({ kind, id, data, version }, deep = false) {
     const fragments = [],
+        notes = [],
+        degraded = [],
         gaps = [];
     let entries = 0;
     function add(path, text, meta = {}) {
@@ -34,11 +36,11 @@ export function extract({ kind, id, data, version }, deep = false) {
                 !['world', 'depth_prompt', 'talkativeness', 'fav'].includes(k) &&
                 !(deep && supportsExtension(k)),
         );
-        if (extra.length) gaps.push('存在未解析的卡扩展');
+        if (extra.length) notes.push('存在未解析的卡扩展');
         if (deep) {
             const result = inspectExtensions({ kind, id, data, version });
             fragments.push(...result.fragments);
-            gaps.push(...result.gaps);
+            degraded.push(...result.gaps);
         }
     } else {
         const base = kind === 'embedded' ? '/data/character_book/entries/' : '/entries/';
@@ -80,5 +82,5 @@ export function extract({ kind, id, data, version }, deep = false) {
             }
         if (!entries) gaps.push('空书或条目不可用');
     }
-    return { fragments, gaps, entries };
+    return { fragments, gaps, entries, notes, degraded };
 }

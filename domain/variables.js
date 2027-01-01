@@ -15,16 +15,17 @@ function normalized(value) {
 }
 export function analyzeVariables(texts) {
     const variables = new Map(),
-        gaps = new Set();
+        degraded = new Set(),
+        notes = new Set();
     let count = 0;
     outer: for (const fragment of texts) {
         const text = fragment.text;
         if (/(?:_\.(?:set|add|get)|getvar|setvar)\s*\(\s*[^'"\s]/i.test(text))
-            gaps.add('含动态变量名，静态分析无法还原');
+            degraded.add('含动态变量名，静态分析无法还原');
         for (const [pattern, op, key] of patterns) {
             for (const m of text.matchAll(pattern)) {
                 if (++count > 4000) {
-                    gaps.add('变量引用超出分析上限');
+                    degraded.add('变量引用较多，仅分析前 4000 处');
                     break outer;
                 }
                 const namespace = m[op].toLowerCase().includes('globalvar') ? 'global:' : 'local:';
@@ -45,6 +46,6 @@ export function analyzeVariables(texts) {
             }
         }
     }
-    if (variables.size) gaps.add('变量取值和条件可达性未验证');
-    return { links: [...variables.values()], gaps: [...gaps] };
+    if (variables.size) notes.add('变量取值和条件可达性未验证');
+    return { links: [...variables.values()], degraded: [...degraded], notes: [...notes] };
 }

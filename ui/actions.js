@@ -2,6 +2,7 @@ import { reviewer } from '../app/review.js';
 import { analysisPlan, analyze } from '../app/pipeline.js';
 import { summary, consent } from './summary.js';
 import { scan } from '../app/scan.js';
+import { missingInput, InspectionInputError } from '../app/inspection-input.js';
 import { showReport } from './report.js';
 import { showDeep } from './deep.js';
 import { workbench } from '../app/workbench.js';
@@ -39,30 +40,27 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
         const status = el('p');
         root.replaceChildren(status, button('取消', back));
         try {
-            const report = await scan(reader, { ...selection(), deep, indexed }, rules, signal, (i, n) => {
-                status.textContent = '正在检查来源 ' + (i + 1) + ' / ' + n;
-            });
-            if (unavailable) report.gaps.push('部分书目不可用，扫描仅覆盖确认清单');
+            const report = await scan(
+                reader,
+                { ...selection(), deep, indexed, mode },
+                rules,
+                signal,
+                (i, n) => {
+                    status.textContent = '正在检查来源 ' + (i + 1) + ' / ' + n;
+                },
+            );
+            if (unavailable) missingInput(report, '部分书目不可用，扫描仅覆盖确认清单');
             if (signal.aborted) return;
             if (indexed || mode === 'full') {
                 async function layered() {
+                    const plan = analysisPlan(report, mode);
                     const route = await ai.resolve();
                     if (signal.aborted) return;
-                    let plan;
-                    try {
-                        plan = analysisPlan(report, mode);
-                    } catch (error) {
-                        if (mode !== 'oneshot') throw error;
-                        root.replaceChildren(
-                            el('p', '全量材料为空或超过容量限制，未提交。请检查选材或缩小范围。'),
-                            button('返回选材', back),
-                        );
-                        return;
-                    }
                     const allowed = await consent(root, route.title, plan, signal);
                     if (signal.aborted || !allowed) return;
                     const stages = {
                         probe: '核对所选标签',
+                        repair: '补查回执与引用',
                         oneshot: '全量一次提交',
                         overview: '全量核查',
                         fill: '补查未验证项',
@@ -141,9 +139,13 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                 back,
                 route,
             );
-        } catch {
-            if (!signal.aborted)
-                root.replaceChildren(el('p', '检查未完成，请重试'), button('返回重试', back));
+        } catch (error) {
+            if (signal.aborted) return;
+            const inputError = error instanceof InspectionInputError;
+            root.replaceChildren(
+                el('p', inputError ? error.message : '检查未完成，请重试', 'ci-warning'),
+                button(inputError ? '返回选材' : '返回重试', back),
+            );
         }
     }
     return { run, repair };

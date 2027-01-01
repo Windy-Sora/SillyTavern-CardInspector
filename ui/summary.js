@@ -199,8 +199,14 @@ function diagnostics(root, result, report, at, riskLabels) {
             section.append(el('p', item.label + ' · ' + (states[item.state] ?? item.state)));
         root.append(section);
     }
-    if (limits.length) root.append(el('p', limits.join(' · ')));
+    if (report.degraded?.length)
+        root.append(el('p', '本地辅助分析 · ' + [...new Set(report.degraded)].join(' · ')));
+    const notes = [...new Set([...limits, ...(report.notes ?? [])])];
+    if (notes.length) root.append(el('p', notes.join(' · ')));
     root.append(el('small', '已选 ' + report.sources.length + ' 个来源 · 模型排除 ' + excluded + ' 处'));
+    const receipt = result.decision?.receipt;
+    if (receipt)
+        root.append(el('p', '抽查回执 · 已确认 ' + receipt.received + ' / ' + receipt.expected + ' 项材料'));
     if (result.coverage) root.append(coverageDetails(result.coverage));
     if (result.usage) {
         const u = result.usage;
@@ -331,7 +337,7 @@ export function consent(root, title, plan, signal) {
                           (plan.mode === 'avoid'
                               ? ' Token。首轮最多 ' +
                                 plan.sampleChars +
-                                ' 输入字符。仅在有疑点时追加一次，最多 ' +
+                                ' 输入字符。遇到疑点或回执异常时最多补查一次，最多 ' +
                                 plan.reviewChars +
                                 ' 输入字符。不会自动升级到全量。'
                               : plan.mode === 'oneshot'

@@ -22,10 +22,11 @@ function indexEntries(texts) {
 
 export function analyzeRuby(config, texts) {
     const tasks = [],
+        degraded = new Set(),
         gaps = new Set();
     const presets = list(config?.presets);
-    if (config == null) return { tasks, gaps: [], presets: 0 };
-    if (presets.length > 32) gaps.add('RUBY 预设过多，部分跳过');
+    if (config == null) return { tasks, gaps: [], degraded: [], presets: 0 };
+    if (presets.length > 32) degraded.add('RUBY 预设过多，部分跳过');
     const index = indexEntries(texts);
     const active = presets.filter((p) => p?.id && p.id === config.activePresetId);
     if (active.length !== 1) gaps.add('RUBY 活动预设不明确');
@@ -48,7 +49,7 @@ export function analyzeRuby(config, texts) {
             refs.set(ref.varName, ref.entryKey);
         }
         const all = p.tasks.slice(0, 512);
-        if (p.tasks.length > 512) gaps.add('RUBY 任务过多，部分跳过');
+        if (p.tasks.length > 512) degraded.add('RUBY 任务过多，部分跳过');
         if (p.startupTask?.enabled) all.push(p.startupTask);
         for (const [i, t] of all.entries()) {
             if (!t || typeof t !== 'object') {
@@ -61,7 +62,7 @@ export function analyzeRuby(config, texts) {
             const enabled = active.length === 1 && p === active[0] && t.enabled === true;
             const prompts = resolve(t.promptKey);
             if (list(t.useReferences).length > 128 || list(t.useOutputs).length > 128)
-                gaps.add('RUBY 引用过多，部分跳过');
+                degraded.add('RUBY 引用过多，部分跳过');
             const inputs = list(t.useReferences)
                 .slice(0, 128)
                 .flatMap((key) => resolve(refs.get(key)));
@@ -94,5 +95,5 @@ export function analyzeRuby(config, texts) {
             });
         }
     }
-    return { tasks, presets: presets.length, jailbreak, gaps: [...gaps] };
+    return { tasks, presets: presets.length, jailbreak, gaps: [...gaps], degraded: [...degraded] };
 }

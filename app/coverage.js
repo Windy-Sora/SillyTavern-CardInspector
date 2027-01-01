@@ -1,3 +1,4 @@
+import { InspectionInputError, requireCompleteInput } from './inspection-input.js';
 import {
     auditEvidence,
     missingRules,
@@ -24,9 +25,18 @@ const FILL_OUTPUT = 16384;
 const TOTAL_OUTPUT = 262144;
 
 export function coveragePlan(report, focused = false) {
+    if (focused) requireCompleteInput(report);
     const units = inventory(report);
     const length = JSON.stringify(units.map((u) => u.data)).length;
-    if (!units.length || length > 480000 || units.length > 600) throw Error('全量检查超出范围，请缩小选材');
+    if (!units.length) throw new InspectionInputError('没有可检查的正文，未发起请求。');
+    if (units.length > 600 || length > 480000)
+        throw new InspectionInputError(
+            '逐项审查需要核对 ' +
+                units.length +
+                ' 项、' +
+                length +
+                ' 字符，超出 600 项或 480000 字符的限制。请减少选材或切换模式。',
+        );
     const extra = focused ? Math.min(6, Math.ceil(units.length / reviewBatchSize)) : 0;
     const requests = Math.min(40, 5 + Math.ceil(units.length / 4) + extra + Number(focused));
     const first = Math.min(FULL_OUTPUT, Math.max(8192, units.length * 336, Math.ceil(length / 10)));

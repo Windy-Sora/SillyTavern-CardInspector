@@ -1,3 +1,4 @@
+import { RequestError } from '../domain/request-error.js';
 // Dependencies are validated before dispatch. Each wave is bounded, including retry attempts.
 export async function execute(tasks, signal, parallel = 2) {
     if (!Number.isInteger(parallel) || parallel < 1 || parallel > 4) throw Error('并发配置无效');
@@ -93,9 +94,10 @@ export async function request(client, body, signal, timeout, stage) {
         return result;
     } catch (e) {
         signal.throwIfAborted();
-        if (combined.aborted) throw Error('请求超时');
-        if (e?.retryable) throw e;
-        throw Error('模型请求失败');
+        if (combined.aborted || e?.name === 'TimeoutError') throw new RequestError('模型请求超时。');
+        if (e instanceof RequestError || e?.retryable) throw e;
+        if (e instanceof SyntaxError) throw new RequestError('接口返回的内容不是有效 JSON。');
+        throw new RequestError('模型请求失败，请检查网络和接口连接。');
     } finally {
         combined.removeEventListener('abort', cancel);
     }

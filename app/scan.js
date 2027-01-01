@@ -1,13 +1,27 @@
+import { missingInput } from './inspection-input.js';
 import { sourceIndex } from '../domain/source-index.js';
 import { extract } from '../domain/sources.js';
 import { detector } from '../domain/detect.js';
 import { levels } from '../domain/profiles.js';
 import { trace } from '../domain/chains.js';
 
+const maxHints = 2000;
+
 export async function scan(reader, selection, rules, signal, progress = () => {}) {
     if (!rules.length) throw Error('未选规则');
-    const report = { sources: [], hits: [], fragments: 0, entries: 0, gaps: [], texts: [] };
+    const report = {
+        inputErrors: [],
+        degraded: [],
+        notes: [],
+        sources: [],
+        hits: [],
+        fragments: 0,
+        entries: 0,
+        gaps: [],
+        texts: [],
+    };
     const detect = detector(rules);
+    let hintsFull = false;
     const { avatar, embedded, books } = selection;
     const queue = [
         { kind: 'card', id: avatar },
@@ -39,16 +53,22 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
         );
         if (!result.fragments.length) source.gaps.push('无可扫描文本');
         source.gaps.push(...new Set(result.gaps));
+        report.degraded.push(...result.degraded);
+        report.notes.push(...result.notes);
         report.entries += result.entries;
         for (const fragment of result.fragments) {
             if (report.fragments % 40 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
             signal.throwIfAborted();
-            for (const hit of detect(fragment)) {
-                if (report.hits.length >= 2000) {
-                    report.gaps.push('已到 2000 条线索上限，后续范围未完成');
-                    return finish(report, selection, card);
+            // The local hint budget never controls the source cursor.
+            if (!hintsFull) {
+                for (const hit of detect(fragment)) {
+                    if (report.hits.length === maxHints) {
+                        report.degraded.push('本地关键词线索只保留前 ' + maxHints + ' 处');
+                        hintsFull = true;
+                        break;
+                    }
+                    report.hits.push(hit);
                 }
-                report.hits.push(hit);
             }
             source.count++;
             report.texts.push(fragment);
@@ -60,13 +80,18 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
 
 function finish(report, selection, card) {
     if (selection.deep === true || selection.indexed === true) {
-        report.deep = trace(report, card?.extensions?.RubyAnalyzer);
-        report.gaps.push(...report.deep.gaps);
+        report.deep = trace(report, card?.extensions?.RubyAnalyzer, selection.mode);
+        report.degraded.push(...report.deep.degraded);
+        report.notes.push(...report.deep.notes);
+        // Unresolved Ruby references still require review, but do not prevent submission.
+        report.gaps.push(...report.deep.ruby.gaps);
         if (selection.indexed === true) report.index = sourceIndex(report);
     }
     const order = Object.keys(levels);
     report.hits.sort((a, b) => order.indexOf(a.rule.severity) - order.indexOf(b.rule.severity));
-    report.gaps.push(...report.sources.flatMap((s) => s.gaps));
+    for (const message of new Set(report.sources.flatMap((s) => s.gaps))) missingInput(report, message);
+    // The legacy local workbench has a single list of warnings.
+    if (!selection.indexed) report.gaps.push(...report.degraded, ...report.notes);
     return report;
 }
 

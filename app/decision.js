@@ -1,3 +1,5 @@
+import { InspectionInputError, requireCompleteInput } from './inspection-input.js';
+import { inventory } from '../domain/coverage.js';
 import { quickPlan, quickAnalysis } from './quick-scan.js';
 import { assess } from '../domain/assessment.js';
 import { coverageAnalysis, coveragePlan } from './coverage.js';
@@ -6,11 +8,21 @@ import { budget, request } from './runner.js';
 
 export function decisionPlan(report, mode) {
     if (mode === 'avoid') return quickPlan(report);
-    const fallback = coveragePlan(report, true);
     if (mode === 'oneshot') {
+        requireCompleteInput(report);
         const probe = { requests: 1, chars: 560000, output: 16384 };
-        return { mode, units: fallback.units, probe, ...probe };
+        // Reject obviously oversized inputs before allocating numbered passages.
+        const textLength = report.index.sources.reduce(
+            (total, source) => total + source.fragment.text.length,
+            0,
+        );
+        if (textLength > probe.chars)
+            throw new InspectionInputError('正文超过 560000 字符，未发起请求。请减少选材。');
+        const units = inventory(report);
+        if (!units.length) throw new InspectionInputError('没有可检查的正文，未发起请求。');
+        return { mode, units, probe, ...probe };
     }
+    const fallback = coveragePlan(report, true);
     const probe = { requests: 1, chars: 64000, output: 8192 };
     return {
         ...fallback,
@@ -46,12 +58,7 @@ export async function decisionAnalysis({
         reviewed: 0,
     });
     if (single) {
-        if (
-            assess({ hits: [], gaps: report.sources.flatMap((s) => s.gaps) }).errors.length ||
-            report.gaps.some((g) => g.includes('上限') || g.includes('书目不可用')) ||
-            packet.partial ||
-            !packet.spans.size
-        )
+        if (report.inputErrors?.length || packet.partial || !packet.spans.size)
             return incomplete('所选材料未能完整读取，未发起请求。');
         if (size > plan.probe.chars) return incomplete('完整输入超过字符上限，未发起请求。请减少选材。');
     }

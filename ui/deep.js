@@ -79,6 +79,10 @@ export function showDeep(root, report, back, caption = '返回选材') {
         ),
         el('p', 'RUBY 启用任务 ' + active.length + ' 个，其中 ' + hidden.length + ' 个引用禁用提示。'),
     );
+    if (report.index) {
+        const advisory = [...new Set([...report.degraded, ...report.notes])];
+        if (advisory.length) root.append(el('small', advisory.join(' · ')));
+    }
     if (report.gaps.length) root.append(el('p', [...new Set(report.gaps)].join(' · '), 'ci-warning'));
     const ranked = [...ruby.tasks].sort((a, b) => Number(b.priority) - Number(a.priority));
     root.append(

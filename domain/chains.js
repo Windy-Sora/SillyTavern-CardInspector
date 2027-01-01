@@ -2,41 +2,7 @@ import { analyzeRuby } from './ruby.js';
 import { analyzeVariables } from './variables.js';
 import { scriptSignals } from './extensions.js';
 
-// Retain candidate paths, never recursively expand a cycle or execute a world-book pattern.
-function keywordLinks(texts, gaps) {
-    const entries = texts.filter((f) => f.uid != null && f.path.endsWith('/content'));
-    const edges = [];
-    let work = 0;
-    for (const target of entries) {
-        if (target.constant || target.disabled || target.excludeRecursion || target.probability === 0)
-            continue;
-        const keys = JSON.parse(target.keys);
-        for (const key of Array.isArray(keys) ? keys : [keys]) {
-            if (typeof key !== 'string' || key.length < 2 || key.length > 120) continue;
-            if (/^\/.+\/[gimsuy]*$/.test(key)) {
-                gaps.add('正则触发条件未执行');
-                continue;
-            }
-            for (const source of entries) {
-                if (
-                    source === target ||
-                    source.disabled ||
-                    source.preventRecursion ||
-                    source.probability === 0
-                )
-                    continue;
-                work += source.text.length + 1;
-                if (work > 16000000 || edges.length >= 600) {
-                    gaps.add('世界书关键词关联达到上限');
-                    return edges;
-                }
-                const start = source.text.indexOf(key);
-                if (start >= 0) edges.push({ source, target, start, end: start + key.length });
-            }
-        }
-    }
-    return edges;
-}
+import { keywordLinks } from './keyword-links.js';
 
 // Join two different references at the very same field. Bound fan-out before walking cycles.
 function paths(keywords, variables, byFragment, gaps) {
@@ -91,14 +57,14 @@ function contextMarkers({ fragment, start, end }) {
     return hints;
 }
 
-export function trace(report, config) {
+export function trace(report, config, mode) {
     const ruby = analyzeRuby(config, report.texts);
     const variables = analyzeVariables(report.texts);
     const scripts = scriptSignals(report.texts);
-    const gaps = new Set([...ruby.gaps, ...variables.gaps]);
-    if (scripts.length) gaps.add('脚本及外部资源仅做静态检查');
-    if (ruby.presets) gaps.add('RUBY 仅核对配置，未读取聊天书或运行时输出');
-    const keywords = keywordLinks(report.texts, gaps);
+    const degraded = new Set([...ruby.degraded, ...variables.degraded]);
+    const notes = new Set(variables.notes);
+    if (scripts.length) notes.add('脚本及外部资源仅做静态检查');
+    if (ruby.presets) notes.add('RUBY 仅核对配置，未读取聊天书或运行时输出');
     const byFragment = new Map();
     for (const hit of report.hits) {
         hit.markers = contextMarkers(hit);
@@ -112,6 +78,20 @@ export function trace(report, config) {
         t.priority = t.enabled && t.direct.some((r) => r.severity === 'block');
     }
     for (const v of variables.links) v.rules = rulesFor([...v.reads, ...v.writes].map((x) => x.fragment));
-    const chains = paths(keywords, variables.links, byFragment, gaps);
-    return { ruby, variables: variables.links, scripts, keywords, chains, gaps: [...gaps] };
+    const priority = new Set(byFragment.keys());
+    for (const task of ruby.tasks) if (task.enabled) for (const prompt of task.prompts) priority.add(prompt);
+    const keywords = keywordLinks(report.texts, { mode, priority, degraded, notes });
+    const chains =
+        mode === 'avoid' || mode === 'oneshot' ? [] : paths(keywords, variables.links, byFragment, degraded);
+    const gaps = [...ruby.gaps, ...degraded, ...notes];
+    return {
+        ruby,
+        variables: variables.links,
+        scripts,
+        keywords,
+        chains,
+        gaps,
+        degraded: [...degraded],
+        notes: [...notes],
+    };
 }

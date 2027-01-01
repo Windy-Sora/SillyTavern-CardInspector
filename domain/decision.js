@@ -149,8 +149,12 @@ export function decide(reply, packet, rules, mode, report, policy) {
     const choice = reply?.choices?.[0];
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal) throw Error('初筛响应不完整');
     const response = JSON.parse(choice.message.content);
-    const { checked, hits } = response;
-    const found = decisionFindings(packet, rules, mode, hits);
+    const found = decisionFindings(packet, rules, mode, response.hits);
+    return evaluateDecision(response, found, packet, rules, mode, report, policy);
+}
+
+export function evaluateDecision(response, found, packet, rules, mode, report, policy, keepPartial = false) {
+    const { checked } = response;
     // decisions validates every claim before dropping unreachable, disabled evidence.
     // Only checked coverage below can establish a negative result.
     const checkedAll =
@@ -186,7 +190,7 @@ export function decide(reply, packet, rules, mode, report, policy) {
         mode === 'avoid'
             ? result.findings.some((h) => blocking(h.rule) && certain(h))
             : rules.length > 0 && rules.every((r) => matched.has(r.id));
-    if (!enough && !checkedAll) return null;
+    if (!enough && !checkedAll && !keepPartial) return null;
     if (mode === 'categories' && !enough && (!all || found.some((h) => h.state === 'pending'))) return null;
     if (mode === 'avoid' && packet.partial && !enough && !result.errors.length) {
         result.verdict = result.findings.length ? '谨慎游玩' : '抽查暂未发现雷点';

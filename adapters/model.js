@@ -1,3 +1,4 @@
+import { RequestError } from '../domain/request-error.js';
 import { keyScopes, scopedKeys, requireScope } from '../domain/key-scopes.js';
 import { previewRoute } from './preview.js';
 import { readConnections, selectConnection, putConnection, deleteConnection } from '../domain/connections.js';
@@ -167,7 +168,7 @@ export function modelHost(context, load = savedKeys, send = fetch) {
                         signal,
                     });
                     if (!res.ok) {
-                        const error = Error('请求失败 · HTTP ' + res.status);
+                        const error = RequestError.http(res.status);
                         error.retryable = [429, 502, 503, 504].includes(res.status);
                         const header = res.headers?.get?.('retry-after');
                         const seconds =
@@ -179,16 +180,31 @@ export function modelHost(context, load = savedKeys, send = fetch) {
                         throw error;
                     }
                     const data = await res.json();
-                    if (data?.error) throw Error('模型接口拒绝了请求，请检查密钥、模型和额度。');
+                    if (data?.error) throw new RequestError('模型接口拒绝了请求，请检查密钥、模型和额度。');
                     const choice = data?.choices?.[0];
-                    if (choice && !choice.finish_reason) {
+                    if (choice) {
                         const stop =
-                            data.content?.stop_reason ?? data.responseContent?.candidates?.[0]?.finishReason;
-                        if (
-                            stop === 'end_turn' ||
-                            stop === 'STOP' ||
-                            (fields.chat_completion_source === 'claude' && Array.isArray(data.content)) ||
-                            (fields.chat_completion_source === 'makersuite' && data.responseContent?.parts)
+                            data.stop_reason ??
+                            data.content?.stop_reason ??
+                            data.responseContent?.candidates?.[0]?.finishReason;
+                        if (['MAX_TOKENS', 'max_tokens', 'length'].includes(stop))
+                            choice.finish_reason = 'length';
+                        else if (
+                            ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'RECITATION', 'refusal'].includes(
+                                stop,
+                            )
+                        )
+                            choice.finish_reason = 'content_filter';
+                        else if (
+                            !choice.finish_reason &&
+                            (stop === 'end_turn' ||
+                                stop === 'STOP' ||
+                                (!stop &&
+                                    fields.chat_completion_source === 'claude' &&
+                                    Array.isArray(data.content)) ||
+                                (!stop &&
+                                    fields.chat_completion_source === 'makersuite' &&
+                                    data.responseContent?.parts))
                         )
                             choice.finish_reason = 'stop';
                     }

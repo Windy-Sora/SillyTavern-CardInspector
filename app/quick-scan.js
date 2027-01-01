@@ -1,7 +1,9 @@
 import { relationshipReview, relationshipAdditions } from '../domain/authorization.js';
 import { inventory } from '../domain/coverage.js';
 import { budgetPacket } from '../domain/budget-packet.js';
-import { decisionMessages, decide } from '../domain/decision.js';
+import { RequestError } from '../domain/request-error.js';
+import { readQuickReply, quickResult, mergeReceipts, markIncomplete } from '../domain/quick-receipt.js';
+import { decisionMessages } from '../domain/decision.js';
 import { assess, verdictFor } from '../domain/assessment.js';
 import { budget, request } from './runner.js';
 
@@ -76,6 +78,53 @@ function followup(packet, hit, plan) {
     return job;
 }
 
+// Repair competes with semantic review for the same second call. Only resend
+// material from the original sample, retaining its IDs and Ruby dependencies.
+function correction(job, receipt) {
+    const { packet, rules } = job;
+    const instruction =
+        '独立核对这批材料，checked 逐一列出实际读过的材料编号。只引用本次 fields 中的正文段号，按要求返回完整 JSON。';
+    if (receipt.retry && !receipt.invalid) {
+        const retry = prepare(packet, rules, review.chars, instruction);
+        return retry && { job: retry, replaces: true };
+    }
+    // Do not repeat refusals, wholly missing receipts or unrelated protocol errors.
+    if (!receipt.invalid && (receipt.issues.length || !receipt.checked.size)) return null;
+    const ids = new Set();
+    if (receipt.invalid) {
+        if (!receipt.anchors.size) return null;
+        for (const item of packet.items)
+            if (item.fields?.some(([, lines]) => lines.some(([ref]) => receipt.anchors.has(ref))))
+                ids.add(item.id);
+    } else {
+        for (const item of packet.items) if (!receipt.checked.has(item.id)) ids.add(item.id);
+    }
+    if (!ids.size) return null;
+    for (const task of packet.items) {
+        if (!task.prompts) continue;
+        const related = [...task.prompts, ...(task.inputs ?? [])];
+        if (ids.has(task.id) || related.some((id) => ids.has(id))) {
+            ids.add(task.id);
+            for (const id of related) ids.add(id);
+        }
+    }
+    const items = packet.items.filter((item) => ids.has(item.id));
+    const spans = new Map();
+    for (const m of items)
+        for (const [, lines] of m.fields ?? []) for (const [id] of lines) spans.set(id, packet.spans.get(id));
+    const retry = prepare(
+        { items, spans, partial: true, total: packet.total },
+        rules,
+        review.chars,
+        instruction,
+    );
+    return retry && { job: retry, replaces: false };
+}
+
+function requestFailure(error) {
+    return error instanceof RequestError ? error.message : '快速检查未完成，请检查接口连接或重试。';
+}
+
 export async function quickAnalysis({ report, plan, route, rules, signal, policy, timeout, progress }) {
     const meter = budget(plan);
     const job = sample(plan, report, rules);
@@ -105,16 +154,32 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
             stage,
         );
         meter.record(reply?.usage, limit.output);
-        return decide(reply, input.packet, input.rules, 'avoid', report, policy);
+        return readQuickReply(reply, input.packet, input.rules);
     }
-    let result;
+    let first;
     try {
-        result = await send(job, initial, 'probe');
-    } catch {
+        first = await send(job, initial, 'probe');
+    } catch (error) {
         signal.throwIfAborted();
+        return fail(requestFailure(error));
     }
-    if (!result) return fail('快速检查未完成或引用无效。没有自动追加全量请求。');
+    let result = quickResult(first, job, report, policy);
     result.usage = meter.usage;
+    if (result.decision.failed) {
+        const fix = !report.inputErrors?.length && correction(job, first);
+        if (!fix) return result;
+        try {
+            const second = await send(fix.job, review, 'repair');
+            const combined = mergeReceipts(first, second, fix.replaces);
+            result = quickResult(combined, job, report, policy);
+            result.usage = meter.usage;
+            result.reasons.push(result.decision.failed ? '已尝试补查，仍有未核实的内容' : '已补查并核对回执');
+        } catch (error) {
+            signal.throwIfAborted();
+            markIncomplete(result, '补查失败 · ' + requestFailure(error));
+        }
+        return result;
+    }
     const blocked = result.findings.some(
         (h) => h.rule.severity === 'block' && ['confirmed', 'forced'].includes(h.state),
     );
@@ -126,7 +191,10 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
     if (!next) return result;
     const reviewingRelationship = !!relationshipJob;
     try {
-        const checked = await send(next, review, 'review');
+        const response = await send(next, review, 'review');
+        const checked = quickResult(response, next, report, policy);
+        if (checked.decision.failed)
+            markIncomplete(result, ...checked.errors.map((m) => '复核未完成 · ' + m));
         if (reviewingRelationship) {
             const additions = relationshipAdditions(relationship, next.packet, checked);
             for (const hit of additions) {
@@ -137,14 +205,14 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
                 else if (result.findings[previous].state === 'pending') result.findings[previous] = hit;
             }
             result.reasons.push(
-                !checked
+                checked.decision.failed
                     ? '关系复核未完成，保留初判'
                     : additions.length
                       ? '关系复核补充依据'
                       : '关系复核未增加命中',
             );
         } else {
-            const replacement = checked?.findings.find(
+            const replacement = checked.findings.find(
                 (h) =>
                     h.rule.id === pending.rule.id &&
                     h.ref === pending.ref &&
@@ -155,8 +223,9 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
             result.reasons.push(replacement ? '已核实疑点' : '证据不足，保留待核');
         }
         Object.assign(result, verdictFor(result.findings, !result.errors.length, result.limits));
-    } catch {
+    } catch (error) {
         signal.throwIfAborted();
+        markIncomplete(result, '复核失败 · ' + requestFailure(error));
         result.reasons.push(reviewingRelationship ? '关系复核失败，保留初判' : '复核失败，保留待核');
     }
     return result;
