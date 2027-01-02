@@ -1,3 +1,4 @@
+import { timelineSignal } from './relationship-context.js';
 // Signals select context only. A change of permission is not evidence of betrayal.
 import { reachability } from './context.js';
 
@@ -7,7 +8,7 @@ const terms = /同意|许可|允许|约定|专一|例外|排他|承诺|授权|�
 const textOf = (span) => span.fragment.text.slice(span.start, span.end);
 export const permissionChange = (text) => change.test(text);
 export const timelineGuidance =
-    '按事件时间而非段落顺序，核对行为当时同一对象、同一行为的许可。知情不等于同意，撤销或到期后须重新授权，事后变动不追溯。区分撤销条款与实际撤销。有效排他约定下越界要检查出轨和第三者，不能只报多线关系。';
+    '按事件时间而非段落顺序，在同一分支对齐当事人、伴侣和第三人，不能拼接同名者、不同角色或互斥路线。先确定关系起止、分手与复合，再核对具体行为当时的边界。先分手再恋爱不算背叛，越界后才分手仍算。知情不等于同意，许可限对象、行为和有效期，撤销或到期后须重新授权，事后许可或撤销均不追溯。区分撤销条款与实际撤销。出轨须有关系存续时越界的事实，插足须有实际介入，单方追求、拒绝和多人互动不够。命中首引事件，尽量补引关系与授权依据。';
 
 const multi = new Set(['multiple', 'parallel', 'T045']);
 const guards = new Set(['breach', 'third', 'T037', 'T038', 'T039', 'T040', 'T043', 'T044']);
@@ -24,6 +25,7 @@ export function relationshipReview(packet, findings, rules) {
     const hit = findings.find((h) => multi.has(h.rule.id) && h.state === 'confirmed' && !h.fragment.format);
     if (!hit) return;
     const changes = [],
+        transitions = [],
         agreements = [],
         background = [];
     let anchor;
@@ -33,6 +35,7 @@ export function relationshipReview(packet, findings, rules) {
         if (reachability(source) === 'inactive') continue;
         const text = textOf(span);
         if (permissionChange(text)) changes.push(id);
+        else if (timelineSignal(text)) transitions.push(id);
         else if (terms.test(text)) agreements.push(id);
         else if (source.field === 'description' || relationship.test(text)) background.push(id);
     }
@@ -42,7 +45,13 @@ export function relationshipReview(packet, findings, rules) {
         anchor +
         '的事件。区分玩家共识后宫、获准多线与圈外越界；全女背景、同性关系、多位伴侣本身均不证明背叛。只核对所列规则。无越界证据返回空hits。命中时首引该事件，再引同一关系的排他约定或边界依据。' +
         (changes.length ? '涉及许可变动还须引用变动段号，按行为时的有效许可判断。' : '');
-    return { hit, rules: checks, instruction, refs: [...changes, ...agreements, ...background], changes };
+    return {
+        hit,
+        rules: checks,
+        instruction,
+        refs: [...changes, ...transitions, ...agreements, ...background],
+        changes,
+    };
 }
 
 export function relationshipAdditions(plan, packet, checked) {

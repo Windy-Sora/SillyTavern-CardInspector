@@ -27,7 +27,9 @@ export async function deepAnalysis(options) {
     const brief = {
         instruction: noteInstruction,
         collect(raw, spans) {
-            checkpoint.notes = notesFrom(raw, spans);
+            const notes = notesFrom(raw, spans);
+            if (!plan.batches) checkpoint.notes = notes;
+            else checkpoint.notes.push(...notes.slice(0, Math.max(1, Math.floor(10 / plan.batches.length))));
         },
     };
     const result = await coverageAnalysis({

@@ -41,6 +41,7 @@ export function readQuickReply(reply, packet, rules) {
     if (receipt.invalid) issues.push(receipt.invalid + ' 条命中的标签、正文引用或证据组合无效。');
     // A truncated response cannot certify coverage, even if JSON happens to parse.
     if (choice.finish_reason !== 'stop') return { ...receipt, retry: true };
+    if (!data.hits.length && data.dismissal) receipt.dismissal = data.dismissal;
     const expected = new Set(packet.items.map((m) => m.id));
     for (const id of Array.isArray(data.checked) ? data.checked : []) {
         if (expected.has(id)) checked.add(id);

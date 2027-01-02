@@ -1,5 +1,7 @@
 # SillyTavern CardInspector
 
+[Stable release · v1.0.0](https://github.com/Windy-Sora/SillyTavern-CardInspector/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md)
+
 [简体中文](README.md) · English
 
 Check a character card and its lorebooks for content you'd rather avoid before you start a chat. Pick your filters and CardInspector shows what matched, why it matters, and where to find it. Explanations and source excerpts stay collapsed until you open them.
@@ -14,6 +16,8 @@ https://github.com/Windy-Sora/SillyTavern-CardInspector
 
 Refresh SillyTavern and open **CardInspector** in the extension settings. No build step is required.
 
+Already installed? Update the extension and refresh the page. For a manual install, download `CardInspector-v1.0.0.zip` from the stable release. Extract the folder into `public/scripts/extensions/third-party/`. You should see `SillyTavern-CardInspector/manifest.json` directly inside it. Use one installation method to avoid duplicate entries.
+
 ## Your first scan
 
 1. Pick a character card. Open **World Info** to check which embedded and external lorebooks are selected. If the list fails to load, refresh it and review the selection.
@@ -21,7 +25,7 @@ Refresh SillyTavern and open **CardInspector** in the extension settings. No bui
 3. Select **Use SillyTavern connection** to use your chat model. To use a different model, open the gear menu and choose **Add connection**.
 4. Choose a scan mode and click **Start scan**. Before confirming, check the destination, model, selected material, report language and request limit.
 
-Use the globe icon to switch the interface language. All 345 built-in tags are searchable in English and Chinese. **Report language** can follow the interface or stay in English or Simplified Chinese. Your browser remembers the choice. Quotes keep their original wording.
+Use the globe icon to switch the interface language. All 346 built-in tags are searchable in English and Chinese. **Report language** can follow the interface or stay in English or Simplified Chinese. Your browser remembers the choice. Quotes keep their original wording.
 
 ## Choosing a scan mode
 
@@ -30,6 +34,14 @@ Use the globe icon to switch the interface language. All 345 built-in tags are s
 | **Quick scan** (default) | A first look at a large card | Samples selected material in up to two requests. A hidden branch can go undetected. |
 | **Full scan** | You want the model to see all selected material together | One request, subject to input and model context limits. No automatic retry. |
 | **Deep review** | You want to check individual entries, follow up on ambiguous findings or understand how the card plays | Reviews sources and can make one additional request for a cited gameplay guide and impact analysis. |
+
+## Check one topic without opening spoilers
+
+Want to know if a character has a past relationship without reading the whole story? Open **Advanced tools**, pick the character and lorebooks, then choose **Relationship history**. Read the verdict first. Open the report only if you want the timeline and sources.
+
+You can also choose **Gore and body horror**, **Crime and wrongdoing** or **Gross-out content**. Each analysis runs separately and leaves your main filters and rating unchanged. Copy a template to edit it, or import and export templates as JSON.
+
+**Large inputs and retries.** Check the request limit before sending. A large analysis may run in batches. A negative batch can trigger one more check of selected passages. If a citation fails, review its surrounding text or retry the affected batch from the open report. Each retry can cost extra. A partial report can confirm an event without covering every route. Only deep review supports resuming after a reload.
 
 ## Reading a report
 

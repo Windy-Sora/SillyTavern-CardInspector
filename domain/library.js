@@ -1,3 +1,4 @@
+import { addedHistoryPresets } from './history.js';
 import { catalog, createProfile, validateProfile, readSettings } from './profiles.js';
 import { shortcuts, applyShortcut, setTag } from './tags.js';
 import { readPolicy } from './policy.js';
@@ -44,7 +45,8 @@ const contentPresets = [
     ],
 ];
 // Reserve slots for the new built-ins even in a full legacy library.
-export const maxItems = 100 + contentPresets.length;
+const additions = [...contentPresets, ...addedHistoryPresets];
+export const maxItems = 100 + additions.length;
 const defaults = [
     ['ntr', 'NTR', ['T037', 'T038']],
     ['betrayal', '出轨背叛', ['T041', 'T042', 'T045', 'T046']],
@@ -61,7 +63,7 @@ const defaults = [
     ['affection', '暗改好感', ['T216']],
     ['tasks', '后台操控', ['T219', 'T222', 'T223']],
     ['privacy', '隐私风险', ['T155', 'T229']],
-    ...contentPresets,
+    ...additions,
 ];
 const initial = ['ntr', 'betrayal', 'hidden'];
 export const newId = () =>
@@ -118,7 +120,7 @@ export function validateLibrary({ version, items, selected, overrides = {} }) {
 export function loadLibrary(raw) {
     if (raw?.version === 9 && Array.isArray(raw.items)) {
         const ids = new Set(raw.items.map((item) => item?.id));
-        const missing = contentPresets.filter(([id]) => !ids.has(id));
+        const missing = additions.filter(([id]) => !ids.has(id));
         return validateLibrary({
             ...raw,
             items: [...raw.items, ...missing.map(([id]) => original(id))],

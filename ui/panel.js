@@ -1,7 +1,8 @@
+import { openSpecialists } from './specialists.js';
 import { recoveryButtons } from './recovery-controls.js';
 import { interfaceLocale, languageChoice, setLanguage, tr } from './locale.js';
 import { helpButton } from './help.js';
-import { bookSelection } from '../domain/book-selection.js';
+import { bookPicker } from './book-picker.js';
 import { riskBar } from './relationship-plans.js';
 import { checkpoints } from '../app/checkpoints.js';
 import { loadLibrary, validateLibrary } from '../domain/library.js';
@@ -12,11 +13,20 @@ import { inspection } from '../app/check.js';
 import { defaults } from '../app/review.js';
 import { connection } from './connection.js';
 import { openImport } from './import-copy.js';
-import { button, el, row, select, check, label, search } from './dom.js';
+import { button, el, row, select } from './dom.js';
 
 const showMoreTools = false;
 
-export function openPanel({ sessions, reader, settings, models, revisionReader, download, importer }) {
+export function openPanel({
+    specialists,
+    sessions,
+    reader,
+    settings,
+    models,
+    revisionReader,
+    download,
+    importer,
+}) {
     const dialog = el('dialog', '', 'ci-panel ci-main');
     const body = el('div', '', 'ci-main-scroll');
     const header = el('header');
@@ -98,6 +108,7 @@ export function openPanel({ sessions, reader, settings, models, revisionReader, 
 
             revision: { revisionReader, download, importer },
             ai: {
+                specialists,
                 sessions,
                 current: () => compose(state),
                 inspect,
@@ -154,16 +165,6 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
             return;
         }
         const data = result.value;
-        const names = books.value ?? [];
-        const linked = data.extensions?.world;
-        const {
-            wanted,
-            selected: selectedBooks,
-            unavailable,
-        } = bookSelection(books.value, linked, saved?.books);
-        const embedded = check(Boolean(data.character_book) && (saved?.embedded ?? true), update);
-        embedded.disabled = !data.character_book;
-        const list = el('div', '', 'ci-books');
         const choices = [
             ['avoid', tr('快速避雷'), tr('重点抽查，最多两次请求，不自动转全量。')],
             ['oneshot', tr('全量检查'), tr('一次提交全部所选材料，按标签显示结果，不补发。')],
@@ -186,47 +187,23 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         setMode(ai.config.mode ?? 'avoid');
         let current = ai.current();
         const start = button(tr('开始检查'), () => run(ai.config.mode), 'ci-primary ci-start');
-        const scope = el('summary');
         const count = el('small');
         function update() {
-            previous = { avatar, books: [...wanted], embedded: embedded.checked };
-            remember(previous);
-            scope.textContent =
-                tr('世界书 · ') +
-                [embedded.checked ? tr('内嵌书') : '', ...selectedBooks()].filter(Boolean).join(tr('、'));
-            if (!embedded.checked && !selectedBooks().length)
-                scope.textContent = tr('世界书 · 未选择（仅检查角色卡）');
             start.disabled = !current.rules.length;
             count.hidden = !start.disabled;
-            count.textContent = tr('请至少选中一个包含检查规则的雷点。');
+            count.textContent = tr('基础检查需选择雷点，高级功能可独立使用。');
         }
-        function filter(q) {
-            list.replaceChildren();
-            for (const name of names.filter((n) => n.toLowerCase().includes(q))) {
-                list.append(
-                    label(
-                        (name === linked ? tr('关联 · ') : '') + name,
-                        check(wanted.has(name), (v) => {
-                            if (v) wanted.add(name);
-                            else wanted.delete(name);
-                            update();
-                        }),
-                    ),
-                );
-            }
-        }
-        const booksBox = el('details', '', 'ci-sources');
-        booksBox.append(scope);
-        if (data.character_book) booksBox.append(label(tr('包含内嵌书'), embedded));
-        options.append(booksBox);
-        if (unavailable) {
-            options.append(
-                el('p', tr('外部书目或关联书不可用，未列入本次范围'), 'ci-warning'),
-                button(tr('刷新清单'), refresh),
-            );
-        }
-        if (names.length) booksBox.append(search(tr('筛选外部书 · 可多选'), filter), list);
-        else if (!data.character_book) booksBox.append(el('small', tr('暂无世界书')));
+        const { selectedBooks, unavailable } = bookPicker({
+            data,
+            catalog: books.value,
+            saved,
+            options,
+            refresh,
+            change: (next) => {
+                previous = { avatar, ...next };
+                remember(previous);
+            },
+        });
         const advanced = el('details');
         advanced.append(el('summary', tr('更多工具')), row(button(tr('导入修正卡'), ai.importCopy)));
         const connectionBox = el('div');
@@ -277,7 +254,24 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
             options.append(notice);
             start.textContent = tr('开始新检查');
         }
-        options.append(start);
+        options.append(
+            start,
+            button(
+                tr('高级功能'),
+                () =>
+                    openSpecialists({
+                        root,
+                        store: ai.specialists,
+                        back,
+                        signal,
+                        resolve: ai.resolve,
+                        reader: revision.revisionReader ?? reader,
+                        catalog: reader,
+                        selection: previous,
+                    }),
+                'ci-manage ci-advanced',
+            ),
+        );
         if (showMoreTools) options.append(advanced);
         connection(connectionBox, ai.models, ai.config, signal);
         const session = () =>
@@ -304,7 +298,6 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         extra.hidden = !current.rules.length;
         advanced.append(extra);
         update();
-        filter('');
     }
     refresh();
 }

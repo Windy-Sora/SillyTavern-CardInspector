@@ -1,3 +1,6 @@
+import { firstRequest } from '../app/preflight.js';
+import { CapacityError } from '../app/capacity.js';
+import { capacityNotice } from './capacity.js';
 import { attemptPlan } from '../app/deep-session.js';
 import { reportCopy } from './report-copy.js';
 import { tr, reportLocale } from './locale.js';
@@ -72,7 +75,15 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                     const plan = job ? attemptPlan(job, only) : analysisPlan(report, mode);
                     const route = await ai.resolve();
                     if (signal.aborted) return;
-                    const allowed = await consent(root, route.title, plan, signal, sessions?.info(), resume);
+                    const allowed = await consent(
+                        root,
+                        route.title,
+                        plan,
+                        signal,
+                        sessions?.info(),
+                        resume,
+                        resume ? null : () => firstRequest(plan, report, rules, reportLocale()),
+                    );
                     if (signal.aborted || !allowed) return;
                     const stages = {
                         retry: tr('等待重试'),
@@ -191,7 +202,11 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
             root.replaceChildren(
                 el(
                     'p',
-                    inputError ? reportCopy().notice(error.message) : tr('检查未完成，请重试'),
+                    error instanceof CapacityError
+                        ? capacityNotice(error)
+                        : inputError
+                          ? reportCopy().notice(error.message)
+                          : tr('检查未完成，请重试'),
                     'ci-warning',
                 ),
                 button(inputError ? tr('返回选材') : tr('返回重试'), back),

@@ -45,6 +45,12 @@ function riskButton(item, toggle) {
 
 export function riskBar(get, save, manage, refresh) {
     const section = el('section', '', 'ci-relationship');
+    const picker = el('details', '', 'ci-risk-picker');
+    picker.open = true;
+    const heading = el('summary');
+    const countLabel = el('strong');
+    const preview = el('span');
+    heading.append(countLabel, preview);
     const grid = el('div', '', 'ci-plans');
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', tr('不能接受的内容，可多选'));
@@ -87,7 +93,13 @@ export function riskBar(get, save, manage, refresh) {
     const note = el('small');
     note.setAttribute('role', 'status');
     function sync(policy) {
-        const { selected, overrides } = get();
+        const { selected, overrides, items } = get();
+        const names = items.filter((item) => selected.includes(item.id)).map((item) => presetTitle(item));
+        countLabel.textContent = selected.length
+            ? tr('雷点 · 已选 {count}', { count: selected.length })
+            : tr('选择雷点');
+        preview.textContent = names.join(tr('、')) || tr('点击展开，可多选');
+        heading.title = preview.textContent;
         for (const b of grid.children)
             b.setAttribute('aria-pressed', String(selected.includes(b.dataset.risk)));
         for (const [key, input] of checks) input.checked = policy[key];
@@ -108,10 +120,11 @@ export function riskBar(get, save, manage, refresh) {
             tr('玩家偏好与豁免条件') +
             (n ? tr(' · 已启用 ') + n + tr(' 项') : '') +
             (Object.keys(overrides).length ? tr(' · 已调整') : '');
-        const limited = compose(get()).rules.filter((r) => r.ranges).length;
+        const { rules } = compose(get());
+        const limited = rules.filter((r) => r.ranges).length;
         rangeButton.disabled = !selected.length;
         rangeButton.textContent = limited ? tr('检查范围 · ') + limited + tr(' 项已限定') : tr('检查范围');
-        note.textContent = tr('已选 ') + selected.length + tr(' 项 · 点击多选，长按或右键查看说明');
+        note.textContent = tr('上下滚动查看更多，长按或右键查看说明');
     }
     function change(next, layout = false) {
         try {
@@ -125,6 +138,7 @@ export function riskBar(get, save, manage, refresh) {
     }
     function render() {
         grid.replaceChildren();
+
         for (const item of get().items.filter((i) => i.visible)) {
             grid.append(
                 riskButton(item, () => {
@@ -140,13 +154,14 @@ export function riskBar(get, save, manage, refresh) {
         if (confirm(tr('恢复默认排列、勾选和豁免设置？自定义按钮会隐藏，编辑过的规则会保留。')))
             change(resetLayout(get()), true);
     });
-    section.append(
-        row(el('strong', tr('你不能接受哪些内容？')), reset),
+    picker.append(
+        heading,
         grid,
-        row(note, rangeButton),
+        note,
+        row(rangeButton, reset),
         button(tr('＋ 自定义与管理雷点'), manage, 'ci-manage'),
-        prefs,
     );
+    section.append(picker, prefs);
     render();
     sync(compose(get()).policy);
     return section;

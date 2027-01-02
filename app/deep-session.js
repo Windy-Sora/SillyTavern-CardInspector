@@ -49,7 +49,7 @@ async function revalidate(job, reader, signal) {
 }
 
 function hasCheckpoint(job) {
-    return Boolean(job && (job.state.verdict || job.state.initial > 0));
+    return Boolean(job && (job.state.verdict || job.state.initial > 0 || job.state.nextBatch > 0));
 }
 export function attemptPlan(job, only) {
     const { state, plan } = job;

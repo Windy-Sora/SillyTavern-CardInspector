@@ -66,6 +66,14 @@ export function host(getContext, fallback = legacyNames) {
     return {
         reader,
         revisionReader,
+        specialists: {
+            load: () => getContext().extensionSettings.cardInspectorSpecialists,
+            save(value) {
+                const ctx = getContext();
+                ctx.extensionSettings.cardInspectorSpecialists = structuredClone(value);
+                ctx.saveSettingsDebounced();
+            },
+        },
         settings: {
             load: () => getContext().extensionSettings.cardInspector,
             save(value) {

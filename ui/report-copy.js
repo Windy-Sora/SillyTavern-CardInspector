@@ -4,6 +4,16 @@ import { localizedLabel } from './tag-display.js';
 
 // Bind a report once. Late evidence expansion uses the language chosen before submission.
 const english = {
+    感情经历专项: 'Relationship history',
+    '已选标签 · ': 'Selected tags · ',
+    ' · 有提示': ' · Flagged',
+    '仅列出勾选范围。快速检查可能提前结束，未提示不代表已逐项排除。':
+        'These are the selected tags. Quick scans can stop early, so unflagged tags may not have been ruled out.',
+    ' · 正则替换文本 · AI 判定': ' · Regex replacement · AI finding',
+    '本地扩展关键词（不计入评级）': 'Local extension keywords (unrated)',
+    '仅表示字面匹配，可能来自按钮、注释或代码。可提取的正则剧情由 AI 另行判断。':
+        'Literal matches may come from buttons, comments or code. The model evaluates extracted replacement text separately.',
+    '仅展示前 30 处。': 'Showing the first 30 locations.',
     '浏览器存储异常，断点可能未保存或清除。请先保留此页面。':
         'Browser storage failed. Progress may not have been saved or cleared. Keep this page open.',
     '断点保存在此浏览器，7 天内可继续。': 'Saved in this browser for up to 7 days.',
@@ -282,6 +292,7 @@ const english = {
         'Gameplay analysis incomplete. The original review is still available.',
     仅涉及玩家本人: 'Player only',
     已核实疑点: 'Question resolved',
+    '复核找到反证，已排除此疑点': 'Review found counterevidence and cleared this item.',
     '证据不足，保留待核': 'Insufficient evidence. Left for review.',
     '关系复核未完成，保留初判': 'Relationship review incomplete. Initial result kept.',
     关系复核补充依据: 'Additional relationship evidence found',

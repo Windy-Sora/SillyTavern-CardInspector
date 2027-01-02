@@ -1,3 +1,5 @@
+import { timeSlice } from './time-slice.js';
+import { regexProse } from '../domain/regex-prose.js';
 import { bookCopies } from '../domain/book-copies.js';
 import { missingInput } from './inspection-input.js';
 import { sourceIndex } from '../domain/source-index.js';
@@ -10,12 +12,21 @@ const maxHints = 2000;
 
 export async function scan(reader, selection, rules, signal, progress = () => {}) {
     if (!rules.length) throw Error('未选规则');
+    return collect(reader, selection, rules, signal, progress);
+}
+
+// Reuse the source reader and provenance index without inventing a risk rule.
+export function readSpecialistSources(reader, selection, signal) {
+    return collect(reader, { ...selection, indexed: true, mode: 'oneshot' }, [], signal, () => {});
+}
+async function collect(reader, selection, rules, signal, progress) {
     const report = {
         inputErrors: [],
         degraded: [],
         notes: [],
         sources: [],
         hits: [],
+        localHints: [],
         fragments: 0,
         entries: 0,
         gaps: [],
@@ -24,7 +35,7 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
     const booksSeen = selection.indexed ? bookCopies() : null;
     const detect = detector(rules);
     let hintsFull = false;
-    let visited = 0;
+    const checkpoint = timeSlice(signal);
     const { avatar, embedded, books } = selection;
     const queue = [
         { kind: 'card', id: avatar },
@@ -39,9 +50,9 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
         report.sources.push(source);
         let data;
         try {
-            if (kind === 'card') data = card = await reader.card(id);
+            if (kind === 'card') data = card = await reader.card(id, signal);
             else if (kind === 'embedded') data = card?.character_book;
-            else data = await reader.book(id);
+            else data = await reader.book(id, signal);
             if (!data) throw Error();
         } catch {
             signal.throwIfAborted();
@@ -54,6 +65,7 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
             { kind, id, data, version },
             selection.deep === true || selection.indexed === true,
             booksSeen?.beginBook(),
+            selection.indexed === true,
         );
         if (!result.fragments.length) source.gaps.push('无可扫描文本');
         source.gaps.push(...new Set(result.gaps));
@@ -61,12 +73,14 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
         report.notes.push(...result.notes);
         report.entries += result.entries;
         for (const fragment of result.fragments) {
-            if (visited++ % 40 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
-            signal.throwIfAborted();
+            const pending = checkpoint();
+            if (pending) await pending;
             source.count++;
             if (booksSeen?.duplicates.has(fragment)) continue;
             // The local hint budget never controls the source cursor.
-            if (!hintsFull) {
+            if (selection.indexed && fragment.format) {
+                collectHints(report.localHints, fragment, detect);
+            } else if (!hintsFull) {
                 for (const hit of detect(fragment)) {
                     if (report.hits.length === maxHints) {
                         report.degraded.push('本地关键词线索只保留前 ' + maxHints + ' 处');
@@ -84,17 +98,41 @@ export async function scan(reader, selection, rules, signal, progress = () => {}
         report.copies = booksSeen.copies;
         report.notes.push('已合并 ' + booksSeen.count + ' 条跨书副本，保留各来源位置。');
     }
-    return finish(report, selection, card);
+    const pending = checkpoint();
+    if (pending) await pending;
+    return finish(report, selection, card, detect);
 }
 
-function finish(report, selection, card) {
+function collectHints(list, fragment, detect) {
+    if (list.length >= maxHints) return;
+    for (const hit of detect(fragment)) {
+        list.push(hit);
+        if (list.length >= maxHints) break;
+    }
+}
+
+// Extract after the technical analysis. Derived text has its own citation
+// coordinates and must not be traced a second time as a Ruby or MVU source.
+function indexStories(report, detect) {
+    for (const source of report.texts.slice()) {
+        const fragment = regexProse(source);
+        if (!fragment) continue;
+        report.texts.push(fragment);
+        collectHints(report.hits, fragment, detect);
+    }
+}
+
+function finish(report, selection, card, detect) {
     if (selection.deep === true || selection.indexed === true) {
         report.deep = trace(report, card?.extensions?.RubyAnalyzer, selection.mode);
         report.degraded.push(...report.deep.degraded);
         report.notes.push(...report.deep.notes);
         // Unresolved Ruby references still require review, but do not prevent submission.
         report.gaps.push(...report.deep.ruby.gaps);
-        if (selection.indexed === true) report.index = sourceIndex(report);
+        if (selection.indexed === true) {
+            indexStories(report, detect);
+            report.index = sourceIndex(report);
+        }
     }
     const order = Object.keys(levels);
     report.hits.sort((a, b) => order.indexOf(a.rule.severity) - order.indexOf(b.rule.severity));

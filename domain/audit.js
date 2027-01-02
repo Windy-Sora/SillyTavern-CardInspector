@@ -1,3 +1,4 @@
+import { historyReceipt } from './history.js';
 import { decisionMessages, decisionFindings } from './decision.js';
 import { fullCoverage, readFullResponse } from './oneshot.js';
 import { branchGuidance } from './focus.js';
@@ -19,7 +20,7 @@ export function auditMessages(segments, targets, rules) {
         JSON.stringify(rules.map((r) => r.id)) +
         '。clear只列清单中未出现在全局hits里的全部规则id，不可漏掉喜欢项或重复填写。refs首段必须是正文，不能引用名称、关键词或任务编号。';
     return decisionMessages({ items: segments.materials, partial: false }, rules, 'oneshot', {
-        instructions: instructions + branchGuidance + checklist,
+        instructions: instructions + branchGuidance + historyReceipt(rules) + checklist,
         targets: targets.map((t) => t.id),
     });
 }

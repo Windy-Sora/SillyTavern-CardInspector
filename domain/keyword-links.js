@@ -7,6 +7,8 @@ export function keywordLinks(texts, { mode, priority, degraded, notes }) {
     const maxEdges = quick ? 100 : 600;
     const entries = texts.filter((f) => f.uid != null && f.path.endsWith('/content'));
     const targets = new Map();
+    // Singleton keys are common on large books. Allocate a set only on collision.
+    const frequency = (value) => (value instanceof Set ? value.size : 1);
     for (const target of entries) {
         if (target.constant || target.disabled || target.excludeRecursion || target.probability === 0)
             continue;
@@ -18,8 +20,10 @@ export function keywordLinks(texts, { mode, priority, degraded, notes }) {
                 notes.add('正则触发条件未执行');
                 continue;
             }
-            if (!targets.has(key)) targets.set(key, new Set());
-            targets.get(key).add(target);
+            const prior = targets.get(key);
+            if (!prior) targets.set(key, target);
+            else if (prior instanceof Set) prior.add(target);
+            else if (prior !== target) targets.set(key, new Set([prior, target]));
         }
     }
     const sources = entries.filter((f) => !f.disabled && !f.preventRecursion && f.probability !== 0);
@@ -27,8 +31,11 @@ export function keywordLinks(texts, { mode, priority, degraded, notes }) {
     const seen = new Map();
     let work = 0;
     // Prefer specific triggers to ubiquitous ones before spending the budget.
-    const groups = [...targets].sort((a, b) => a[1].size - b[1].size || b[0].length - a[0].length);
-    for (const [key, group] of groups) {
+    const groups = [...targets.keys()].sort(
+        (a, b) => frequency(targets.get(a)) - frequency(targets.get(b)) || b.length - a.length,
+    );
+    for (const key of groups) {
+        const group = targets.get(key);
         for (const source of sources) {
             work += source.text.length + 1;
             if (work > maxWork) {
@@ -39,7 +46,7 @@ export function keywordLinks(texts, { mode, priority, degraded, notes }) {
             if (start < 0) continue;
             if (!seen.has(source)) seen.set(source, new Set());
             const linked = seen.get(source);
-            for (const target of group) {
+            for (const target of group instanceof Set ? group : [group]) {
                 if (source === target || linked.has(target)) continue;
                 if (edges.length >= maxEdges) {
                     degraded.add('世界书关联较多，仅展示前 ' + maxEdges + ' 对');

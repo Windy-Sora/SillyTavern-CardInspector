@@ -214,6 +214,18 @@ export const englishHelp = {
         steps: [
             ['Start scan is disabled', 'Wait for the card to load and select at least one active filter.'],
             [
+                'How do I run an advanced analysis?',
+                'Select a connection and open Advanced tools. Choose a character at the top, then expand World info to select books or choose Card only. Each character keeps its own selection during this visit. Main screen choices stay unchanged. Use the list to run a built-in analysis or create your own. Expand a template to review, copy or export it. Built-in results show the verdict first and hide spoilers until expanded. Check the request limit before sending. Large sources may use multiple batches. You can retry failed batches in the open report. If excerpts do not match, confirm a separate targeted review of up to eight claims and nearby passages. Extra usage is shown separately. Results do not affect basic ratings. History tags are still available in filter management.',
+            ],
+            [
+                'How do I share an analysis?',
+                'Export one or several definitions as JSON. Read the prompt before importing. Names are disambiguated by default. Duplicate instructions and output settings are skipped. Importing never starts a request.',
+            ],
+            [
+                'Are regex replacements checked?',
+                'The model can review story text extracted from card regex replacements, subject to the scan mode. Patterns, script blocks, styles and comments are excluded. Text generated at runtime may be missed. Local extension keywords under coverage and usage do not affect the rating.',
+            ],
+            [
                 'A book is missing',
                 'Click Refresh list. Previously selected books are reselected when available. Books you manually cleared stay unchecked.',
             ],

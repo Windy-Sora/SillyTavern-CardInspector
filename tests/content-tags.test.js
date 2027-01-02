@@ -9,7 +9,7 @@ import { pack, unpack, merge } from '../domain/transfer.js';
 const ids = ['age-risk', 'consent-risk', 'gore-risk', 'grotesque-risk', 'discomfort-risk', 'crime-risk'];
 
 test('content tags are distinct, searchable, and retain existing boundaries', () => {
-    const entries = tags.filter((t) => t.id >= 'T297');
+    const entries = tags.filter((t) => t.id >= 'T297' && t.id <= 'T345');
     assert.equal(entries.length, 49);
     for (const t of entries) {
         assert.ok(t.clarify && t.boundary && t.meaning && t.aliases);

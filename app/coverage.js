@@ -1,3 +1,7 @@
+import { shareTriggers } from '../domain/trigger-dictionary.js';
+import { compactTriggers, triggerInstruction } from '../domain/trigger-products.js';
+import { auditBatches } from './material-batches.js';
+import { checkSourceSize, checkSize, limits } from './capacity.js';
 import { recovery, overviewReceipt } from './recovery.js';
 import { RequestError } from '../domain/request-error.js';
 import { reportInstruction } from '../domain/explanation.js';
@@ -29,30 +33,39 @@ const TOTAL_OUTPUT = 262144;
 
 export function coveragePlan(report, focused = false) {
     if (focused) requireCompleteInput(report);
+    if (!focused) checkSourceSize(report, 'focused');
     const units = inventory(report);
+    if (!focused) checkSize(units.length, limits.units, 'units');
+    const compacted =
+        focused && report.index.sources.reduce((n, s) => n + s.fragment.text.length, 0) > limits.focused
+            ? compactTriggers(units)
+            : 0;
     const length = JSON.stringify(units.map((u) => u.data)).length;
     if (!units.length) throw new InspectionInputError('没有可检查的正文，未发起请求。');
-    if (units.length > 600 || length > 480000)
-        throw new InspectionInputError(
-            '逐项审查需要核对 ' +
-                units.length +
-                ' 项、' +
-                length +
-                ' 字符，超出 600 项或 480000 字符的限制。请减少选材或切换模式。',
-        );
+    if (!focused) checkSize(length, limits.focused);
+    const batches = focused ? auditBatches(units, limits.focused - 16000, limits.units) : null;
     const extra = focused ? Math.min(6, Math.ceil(units.length / reviewBatchSize)) : 0;
     const requests = Math.min(40, 5 + Math.ceil(units.length / 4) + extra + Number(focused));
+    const rounds = batches?.length ?? 1;
     const first = Math.min(FULL_OUTPUT, Math.max(8192, units.length * 336, Math.ceil(length / 10)));
     return {
         mode: focused ? 'focused' : 'coverage',
         extra,
         reviewLimit: extra * reviewBatchSize,
         units,
-        requests,
+        batches,
+        compacted,
+        requests: requests + rounds - 1,
         first,
         fill: FILL_OUTPUT,
-        chars: length + 16000 + (requests - 1) * 84000,
-        output: Math.min(TOTAL_OUTPUT, first + (requests - 1) * FILL_OUTPUT),
+        chars:
+            (batches
+                ? batches.reduce((n, b) => n + b.size + 16000, 0) + 2 * limits.focused
+                : length + 16000) +
+            (requests - 1) * 84000,
+        output:
+            Math.min(TOTAL_OUTPUT, first + (requests - 1) * FILL_OUTPUT) +
+            (batches ? (rounds + 1) * first : 0),
     };
 }
 
@@ -165,17 +178,28 @@ export async function coverageAnalysis({
     let stopped = false;
     // A damaged global receipt need not invalidate independently verified rows.
     // Repair just the global labels under the next explicit authorization.
-    const repairGlobal = checkpoint.initial > 0 && !checkpoint.verdict;
+    const repairGlobal = !plan.batches && checkpoint.initial > 0 && !checkpoint.verdict;
 
     const fillMaterial = focused ? fillContext : context;
     const fits = (material) =>
         JSON.stringify(focused ? passages(material).materials : material.map((u) => u.data)).length <= 72000;
     async function ask(messages, stage, targets = []) {
         messages = messages.map((m) =>
-            m.role === 'system' ? { ...m, content: reportInstruction(m.content, route.reportLanguage) } : m,
+            m.role === 'system'
+                ? {
+                      ...m,
+                      content: reportInstruction(
+                          m.content + (plan.compacted ? triggerInstruction : ''),
+                          route.reportLanguage,
+                      ),
+                  }
+                : m,
         );
+        if (plan.compacted) messages = shareTriggers(messages);
         const first = stage === 'overview';
         const length = messages.reduce((n, m) => n + m.content.length, 0);
+        if ((plan.batches || plan.compacted) && length > limits.focused)
+            throw Error('分批请求超过上限，请减少雷点或选材。');
         const max = first ? plan.first : Math.min(plan.fill, plan.output - meter.usage.output);
         if (max < 1024) throw Error('输出预算不足，检查未完成');
 
@@ -210,11 +234,25 @@ export async function coverageAnalysis({
             accept(response, targets, rules, done, repair, focused);
             if (!first) session.stalled(done.size > before);
             if (focused && first) {
-                brief?.collect(response?.notes, repair.spans);
                 try {
-                    checkpoint.verdict = auditVerdict(response, repair, rules);
-                    globalHits.push(...checkpoint.verdict.findings);
-                } catch {
+                    const verdict = auditVerdict(response, repair, rules);
+                    if (plan.batches) {
+                        const pending = missingRules(rules, verdict, verdict.findings);
+                        if (pending.length) {
+                            const repaired = await repairRules(repair, pending, (messages) =>
+                                ask(messages, 'fill'),
+                            );
+                            globalHits.push(...repaired);
+                        }
+                    } else checkpoint.verdict = verdict;
+                    globalHits.push(...verdict.findings);
+                    brief?.collect(response?.notes, repair.spans);
+                } catch (error) {
+                    if (plan.batches) {
+                        signal.throwIfAborted();
+                        if (error instanceof RequestError) throw error;
+                        throw new InspectionInputError('分批标签核对未完成，已保留已验证的批次。');
+                    }
                     gaps.push('全局判定或引用无效，已保留逐项证据');
                 }
             }
@@ -239,7 +277,17 @@ export async function coverageAnalysis({
         }
     }
     async function completeRows() {
-        if (!checkpoint.verdict && !repairGlobal) {
+        if (plan.batches && !checkpoint.verdict) {
+            // Move the cursor only after both the batch verdict and its citations were validated.
+            for (let i = checkpoint.nextBatch ?? 0; i < plan.batches.length; i++) {
+                const { material, targets } = plan.batches[i];
+                await send(material, targets, true);
+                checkpoint.nextBatch = i + 1;
+                checkpoint.initial = done.size;
+            }
+            checkpoint.verdict = { clear: [], hits: [] };
+            checkpoint.rulesRepaired = true;
+        } else if (!checkpoint.verdict && !repairGlobal) {
             await send(units, units, true);
             checkpoint.initial = done.size;
         }
@@ -264,7 +312,7 @@ export async function coverageAnalysis({
     }
     async function reviewPending() {
         if (!reviewOnly) {
-            const candidates = reviewQueue(units, done, globalHits);
+            const candidates = reviewQueue(units, done, globalHits, rules);
             // A confirmed review can change priority. Preserve its original slot
             // and never re-enqueue a target that has already passed validation.
             const selectedIds = new Set(review.selected);
@@ -345,7 +393,6 @@ export async function coverageAnalysis({
         }
     }
 
-    for (const h of report.hits) if (h.fragment.format) hits.push({ ...h, state: 'pending' });
     const rows = units.map((u) => ({
         id: u.id,
         kind: u.kind,

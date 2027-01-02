@@ -162,6 +162,7 @@ export function reconcile(local, hits) {
     }
     const result = [...unique.values()];
     for (const h of local) {
+        if (h.fragment.format) continue;
         if (
             !result.some(
                 (x) => x.fragment === h.fragment && x.rule === h.rule && x.start <= h.start && x.end >= h.end,

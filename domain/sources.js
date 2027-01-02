@@ -15,7 +15,19 @@ const fields = [
     'tags',
 ];
 
-export function extract({ kind, id, data, version }, deep = false, onEntry) {
+const keyFields = new Set(['key', 'keys', 'keysecondary', 'secondary_keys']);
+// Preserve every non-blank key and its order. Only indexed AI scans use ranges;
+// editing and legacy local scans still address individual array elements.
+function groupKeys(add, path, keys, meta) {
+    const size = 128;
+    for (let start = 0; start < keys.length; start += size) {
+        const end = Math.min(keys.length, start + size);
+        const text = keys.slice(start, end).join('\n');
+        add(path + '/' + start + '-' + (end - 1), text, { ...meta, triggerBatch: true });
+    }
+}
+
+export function extract({ kind, id, data, version }, deep = false, onEntry, compactKeys = false) {
     const fragments = [],
         notes = [],
         degraded = [],
@@ -74,11 +86,17 @@ export function extract({ kind, id, data, version }, deep = false, onEntry) {
                     'keysecondary',
                     'secondary_keys',
                 ]) {
-                    add(
-                        base + key.replaceAll('~', '~0').replaceAll('/', '~1') + '/' + field,
-                        item[field],
-                        meta,
-                    );
+                    const path = base + key.replaceAll('~', '~0').replaceAll('/', '~1') + '/' + field;
+                    const value = item[field];
+                    if (
+                        compactKeys &&
+                        keyFields.has(field) &&
+                        Array.isArray(value) &&
+                        value.length >= 128 &&
+                        value.every((k) => typeof k === 'string' && k.trim() && !/[\r\n]/.test(k))
+                    ) {
+                        groupKeys(add, path, value, meta);
+                    } else add(path, value, meta);
                 }
                 onEntry?.(item, fragments.slice(first));
             }

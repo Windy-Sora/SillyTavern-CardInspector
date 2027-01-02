@@ -1,3 +1,5 @@
+import { transportNotice, capacityNotice, estimateLabel } from './capacity.js';
+import { originalRange, originalLine } from '../domain/regex-prose.js';
 import { recoveryButtons } from './recovery-controls.js';
 import { reportCopy } from './report-copy.js';
 import { tr, reportLanguageChoice, setReportLanguage } from './locale.js';
@@ -84,8 +86,9 @@ function evidence(copyText, group, at, tasks, result, copies) {
                   )
                   .join(t('、')));
     const linked = tasks.filter((t) => t.enabled && (t.prompts.includes(f) || t.inputs.includes(f)));
-    const hint = linked.length ? t(' · Ruby 后台引用') : '';
-    const line = f.text.slice(0, start).split('\n').length;
+    const hint = f.replacement ? t(' · 正则替换文本 · AI 判定') : linked.length ? t(' · Ruby 后台引用') : '';
+    const line = originalLine(f, start);
+    const range = originalRange(f, start, end);
     const card = el('article', '', 'ci-finding');
     for (const { state, labels } of tagRows(group, ruleLabel)) {
         const line = el('div', '', 'ci-hit');
@@ -129,7 +132,7 @@ function evidence(copyText, group, at, tasks, result, copies) {
                     ),
                 );
             for (const extra of item.support?.slice(1) ?? []) {
-                const lineNumber = extra.fragment.text.slice(0, extra.start).split('\n').length;
+                const lineNumber = originalLine(extra.fragment, extra.start);
                 for (const source of [extra.fragment, ...(copies?.get(extra.fragment) ?? [])])
                     related.add(at(source) + t(' · 第 {line} 行', { line: lineNumber }));
             }
@@ -147,8 +150,8 @@ function evidence(copyText, group, at, tasks, result, copies) {
         for (const place of places)
             box.append(
                 row(
-                    el('small', place.id + ' · ' + place.path + ' · ' + start + '–' + end),
-                    copyPosition(copyText, place, start, end),
+                    el('small', place.id + ' · ' + place.path + ' · ' + range.start + '–' + range.end),
+                    copyPosition(copyText, place, range.start, range.end),
                 ),
             );
         if (protectedFinding) return;
@@ -243,6 +246,17 @@ function coverageDetails(copyText, { rows, initial, remaining, review }) {
 function diagnostics(copyText, root, result, report, at, riskLabels) {
     const { t, label: ruleLabel } = copyText;
     const { limits, excluded } = result;
+    if (report.localHints?.length) {
+        const details = el('details');
+        details.append(el('summary', t('本地扩展关键词（不计入评级）')));
+        details.append(
+            el('small', t('仅表示字面匹配，可能来自按钮、注释或代码。可提取的正则剧情由 AI 另行判断。')),
+        );
+        const locations = new Set(report.localHints.map((h) => at(h.fragment) + ' · ' + ruleLabel(h.rule)));
+        for (const text of [...locations].slice(0, 30)) details.append(el('div', text));
+        if (locations.size > 30) details.append(el('small', t('仅展示前 30 处。')));
+        root.append(details);
+    }
     const categories = result.categories?.filter((item) => !riskLabels || riskLabels.has(item.label));
     if (categories?.length) {
         const section = el('details');
@@ -408,7 +422,7 @@ export function summary(
     const dialog = root.closest('.ci-main-scroll, dialog');
     if (dialog) dialog.scrollTop = 0;
 }
-export function consent(root, title, plan, signal, pending, resume = false) {
+export function consent(root, title, plan, signal, pending, resume = false, preview = null) {
     return new Promise((resolve) => {
         const stop = () => resolve(false);
         signal.addEventListener('abort', stop, { once: true });
@@ -423,9 +437,28 @@ export function consent(root, title, plan, signal, pending, resume = false) {
                 ['en', 'English'],
             ],
             reportLanguageChoice(),
-            setReportLanguage,
+            (next) => {
+                setReportLanguage(next);
+                updateEstimate();
+            },
         );
         language.setAttribute('aria-label', tr('报告语言'));
+        const estimate = el('p');
+        const send = button(tr('确认发送'), () => answer(true), 'ci-primary');
+        function updateEstimate() {
+            const stats = preview?.();
+            estimate.hidden = !stats;
+            if (!stats) return;
+            const over = stats.limit && stats.chars > stats.limit;
+            send.disabled = Boolean(over || stats.blocked);
+            estimate.className = send.disabled ? 'ci-warning' : '';
+            estimate.textContent = stats.blocked
+                ? tr('首轮请求无法容纳有效材料，请减少选材或雷点。')
+                : over
+                  ? capacityNotice({ actual: stats.chars, limit: stats.limit })
+                  : estimateLabel(stats);
+        }
+        updateEstimate();
         if (plan.only) {
             root.replaceChildren(
                 el(
@@ -483,7 +516,7 @@ export function consent(root, title, plan, signal, pending, resume = false) {
             el(
                 'p',
                 tr(
-                    '将经酒馆发送所选卡与世界书的标准文本（含禁用条目）、雷点规则及关联编号。不读取聊天，不发送额外提取的扩展脚本。',
+                    '酒馆将发送所选卡和世界书文本（含禁用条目）、正则替换中提取的展示文本、规则与关联编号。不读取聊天，不发送完整扩展脚本。',
                 ),
             ),
             el(
@@ -545,8 +578,10 @@ export function consent(root, title, plan, signal, pending, resume = false) {
                           plan.batches.length +
                           tr(' 次请求，可能产生费用。本面板内再次检查相同接口和模型时不再询问。'),
             ),
+            ...(plan.mode === 'focused' && transportNotice(plan) ? [el('p', transportNotice(plan))] : []),
+            estimate,
             row(
-                button(tr('确认发送'), () => answer(true), 'ci-primary'),
+                send,
                 button(tr('取消'), () => answer(false)),
             ),
         );

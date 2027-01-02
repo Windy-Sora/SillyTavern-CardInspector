@@ -1,3 +1,4 @@
+import { checkSourceSize, limits } from './capacity.js';
 import { InspectionInputError, requireCompleteInput } from './inspection-input.js';
 import { inventory } from '../domain/coverage.js';
 import { quickPlan, quickAnalysis } from './quick-scan.js';
@@ -12,14 +13,9 @@ export function decisionPlan(report, mode) {
     if (mode === 'avoid') return quickPlan(report);
     if (mode === 'oneshot') {
         requireCompleteInput(report);
-        const probe = { requests: 1, chars: 560000, output: 16384 };
+        const probe = { requests: 1, chars: limits.oneshot, output: 16384 };
         // Reject obviously oversized inputs before allocating numbered passages.
-        const textLength = report.index.sources.reduce(
-            (total, source) => total + source.fragment.text.length,
-            0,
-        );
-        if (textLength > probe.chars)
-            throw new InspectionInputError('正文超过 560000 字符，未发起请求。请减少选材。');
+        checkSourceSize(report, 'oneshot');
         const units = inventory(report);
         if (!units.length) throw new InspectionInputError('没有可检查的正文，未发起请求。');
         return { mode, units, probe, ...probe };

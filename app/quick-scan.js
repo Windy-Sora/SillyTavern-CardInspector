@@ -1,3 +1,4 @@
+import { concernsRelationships, timelineRefs, refutesPending } from '../domain/relationship-context.js';
 import { relationshipReview, relationshipAdditions } from '../domain/authorization.js';
 import { inventory } from '../domain/coverage.js';
 import { budgetPacket } from '../domain/budget-packet.js';
@@ -30,7 +31,7 @@ function prepare(packet, rules, limit, language, instruction = '') {
     return length <= limit && packet.spans.size ? { packet, rules, messages, length } : null;
 }
 
-function sample(plan, report, rules, language) {
+export function sample(plan, report, rules, language) {
     const packet = budgetPacket(plan.units, report.hits, rules, initial.chars, language);
     return prepare(packet, rules, initial.chars, language);
 }
@@ -55,21 +56,32 @@ function subset(packet, refs) {
 function followup(packet, hit, language, plan) {
     const refs = new Set();
     const neighbors = [];
+    let anchor;
     for (const [i, f] of packet.spans) {
         if (!hit.support.some((s) => s.ref === f.span.ref && s.start === f.span.start)) continue;
         refs.add(i);
+        if (hit.ref === f.span.ref && hit.start === f.span.start) anchor = i;
         for (const j of [i - 1, i + 1])
             if (packet.spans.get(j)?.span.fragment === f.span.fragment) neighbors.push(j);
     }
+    if (!anchor) return null;
     const rules = plan?.rules ?? [hit.rule];
-    const instruction = plan?.instruction ?? '只复核本次待核规则。依据不足仍填pending。';
+    const instruction =
+        plan?.instruction ??
+        '只复核本次待核规则。依据不足仍填pending。' +
+            (concernsRelationships(rules)
+                ? '若有明确反证，返回空hits和dismissal对象，含rule、reason（negated明确否定或禁令、clarified澄清、timeline时间不重叠）、refs（首引原疑点段号' +
+                  anchor +
+                  '，再引反证）。仅凭作者保证不能排除实际事件。'
+                : '');
     const build = () => prepare(subset(packet, refs), rules, review.chars, language, instruction);
     // Never trim a change of permission out of the review. Fill any remaining
     // space with terms, relationship context and adjacent passages, in that order.
     for (const id of plan?.changes ?? []) refs.add(id);
     let job = build();
     if (!job) return null;
-    for (const id of [...(plan?.refs ?? []), ...neighbors]) {
+    const context = plan?.refs ?? (concernsRelationships(rules) ? timelineRefs(packet) : []);
+    for (const id of [...context, ...neighbors]) {
         if (refs.has(id)) continue;
         refs.add(id);
         const expanded = build();
@@ -219,9 +231,19 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
                     h.state !== 'pending',
             );
             if (replacement) result.findings = result.findings.map((h) => (h === pending ? replacement : h));
-            result.reasons.push(replacement ? '已核实疑点' : '证据不足，保留待核');
+            if (
+                !checked.decision.failed &&
+                concernsRelationships(next.rules) &&
+                refutesPending(response, next.packet, pending)
+            ) {
+                result.findings = result.findings.filter((h) => h !== pending);
+                result.excluded++;
+                result.reasons.push('复核找到反证，已排除此疑点');
+            } else result.reasons.push(replacement ? '已核实疑点' : '证据不足，保留待核');
         }
         Object.assign(result, verdictFor(result.findings, !result.errors.length, result.limits));
+        if (result.decision.sampled && !result.errors.length && !result.findings.length)
+            result.verdict = '抽查暂未发现雷点';
     } catch (error) {
         signal.throwIfAborted();
         markIncomplete(result, '复核失败 · ' + requestFailure(error));

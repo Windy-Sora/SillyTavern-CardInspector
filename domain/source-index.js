@@ -6,7 +6,11 @@ function describe(f, ref, source) {
         ref,
         source,
         kind: f.kind,
-        field: f.path.split('/').at(-1).replace(/^\d+$/, 'item'),
+        field: f.triggerBatch
+            ? 'triggerKeys'
+            : f.replacement
+              ? 'regexStory'
+              : f.path.split('/').at(-1).replace(/^\d+$/, 'item'),
         disabled: f.disabled,
         condition: f.condition,
         probability: f.probability,

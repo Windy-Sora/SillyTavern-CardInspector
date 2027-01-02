@@ -119,7 +119,7 @@ const entries = {
     T091: ["Online love meets offline","Internet romance, IRL meeting","An online romance intersects with offline identities.","Casual online chat is insufficient."],
     T092: ["Long-distance relationship","LDR","Distance persistently limits time together.","Brief travel does not count."],
     T093: ["Reunion after years","Long separation","Meeting again after a long absence drives the story.","Past romance is optional."],
-    T094: ["Winning them back","Grovel arc, regret","Someone pays a price to win back a person they hurt or lost.","Reconciliation is not guaranteed."],
+    T094: ["Winning them back","Grovel arc, regret","Someone pays a price to win back a person they hurt or lost.","Regret, a routine apology or ordinary courtship alone do not count. Reconciliation is not required."],
     T095: ["Leaving while pregnant","Runaway pregnancy","Leaving a partner during pregnancy drives the conflict.","A time skip to parenthood is insufficient."],
     T096: ["Romancing the villain","Villain romance","Pursuing the antagonist is a main goal.","Merely fighting a villain does not count."],
     T097: ["Healing through love","Redemption romance","Love helps someone overcome enduring hardship.","Ordinary comfort is insufficient."],
@@ -400,6 +400,7 @@ const entries = {
     T343: ["Abusive cult","Cult control, religious exploitation","An extremist group uses belief to exploit or control people.","Exclude ordinary religion and rituals."],
     T344: ["Extreme discrimination","Hate, group persecution","Identity-based hatred or systematic persecution targets a group.","Exclude personal disputes and criticism of conduct."],
     T345: ["Wartime atrocities","War crimes","Atrocities target civilians or prisoners during war.","Ordinary combat or wartime settings alone are insufficient."],
+    T346: ["Not their first love","Prior love, past crush, loved someone else","The character had clear romantic feelings for someone else before falling for the player, even if unrequited.","Being admired, friendship, affection for the player alone or a date without feelings do not count."],
 };
 
 export const englishTags = new Map(

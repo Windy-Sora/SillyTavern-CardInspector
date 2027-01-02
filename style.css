@@ -405,7 +405,29 @@ dialog.ci-choice {
     line-height: 1.65;
     white-space: pre-wrap;
 }
+.ci-panel .ci-risk-picker {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.ci-panel .ci-risk-picker summary {
+    padding: 8px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    list-style-position: inside;
+}
+.ci-panel .ci-risk-picker summary span {
+    margin-inline-start: 10px;
+    font-size: 0.9em;
+    font-weight: 400;
+    opacity: 0.78;
+}
 .ci-panel .ci-plans {
+    max-height: clamp(114px, 24dvh, 162px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 2px;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
@@ -833,3 +855,41 @@ dialog.ci-help[open] {
         min-width: 112px;
     }
 }
+
+.ci-panel .ci-advanced { margin: 8px 0; }
+.ci-panel .ci-specialist-editor > label {display:grid; gap:5px; margin-bottom:12px;}
+.ci-panel .ci-specialist-editor :is(input:not([type=checkbox]),textarea){width:100%;box-sizing:border-box;}
+.ci-panel .ci-specialist-editor textarea {resize:vertical;height:auto;}
+.ci-panel .ci-specialist-editor details label {display:flex; align-items:center; gap:8px; margin:8px 0;}
+.ci-panel .ci-specialist-editor input[type=checkbox] {width:auto;}
+.ci-panel .ci-specialist-preview {display:grid; gap:6px; margin:10px 0; white-space:pre-wrap; overflow-wrap:anywhere}
+.ci-panel .ci-specialist-result {margin:14px 0}
+.ci-panel .ci-specialist-text {overflow:auto;overflow-wrap:anywhere;line-height:1.6;}
+.ci-panel .ci-specialist-text table {width:100%;border-collapse:collapse;}
+.ci-panel .ci-specialist-text :is(td,th) {border:1px solid #8887; text-align:start; padding:6px;}
+
+.ci-panel .ci-template {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid #8884;
+}
+.ci-panel .ci-template details { border: 0; margin: 0; padding: 0; }
+.ci-panel .ci-template summary { cursor: pointer; padding: 9px 0; }
+.ci-panel .ci-template details[open] { grid-column: 1 / -1; }
+.ci-panel .ci-template details[open] + button { justify-self: start; }
+.ci-panel .ci-specialist-verdict { font-weight: 600; margin: 14px 0; }
+
+.ci-panel .ci-specialist-sources > label {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+}
+.ci-panel .ci-specialist-sources :is(select, input[type=search]) {
+    width: 100%;
+    min-width: 0;
+    margin: 4px 0;
+}
+.ci-panel .ci-specialist-sources summary { overflow-wrap: anywhere; }

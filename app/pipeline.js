@@ -171,9 +171,6 @@ export async function analyze({
         signal.throwIfAborted();
         gaps.push(e.message);
     }
-    // Private extension text stays local. Keep literal signals visible as unconfirmed.
-    const local = report.hits.filter((h) => h.fragment.format).map((h) => ({ ...h, state: 'pending' }));
-    hits = hits.concat(local);
     const result = assess({ hits, gaps, semantic: { total: index.parts.length, reviewed } });
     return applyPolicy({ ...result, reasons, usage, reviewed, expected: plan.expected }, policy);
 }

@@ -90,7 +90,7 @@ test('one-shot uses the serialized input budget, not the per-row audit limit', a
     assert.ok(result.complete);
     assert.equal(sent[0].length, 801);
     const focused = await read('focused', book(800));
-    assert.throws(() => analysisPlan(focused, 'focused'), /600/);
+    assert.equal(analysisPlan(focused, 'focused').batches.flatMap((b) => b.targets).length, 801);
 });
 test('invalid entries and missing sources block complete reads before submission', async () => {
     for (const mode of ['focused', 'oneshot']) {

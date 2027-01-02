@@ -1,3 +1,5 @@
+import { historyClue, isHistoryRule } from './history.js';
+import { relationshipWeight, timelineSignal } from './relationship-context.js';
 import { permissionChange } from './authorization.js';
 import { evidenceGuidance } from './evidence-guidance.js';
 import { rowExplanation } from './explanation.js';
@@ -98,8 +100,16 @@ const relationship =
 const disputed = new Set(['breach', 'third', 'secrecy', 'parallel', 'multiple', 'briefHistory']);
 const size = (u) => u.sources.reduce((n, s) => n + s.fragment.text.length, 0);
 const relevant = (u) =>
-    u.sources.some((s) => relationship.test(s.fragment.text) || permissionChange(s.fragment.text));
-export function reviewQueue(units, done, globalHits = []) {
+    u.sources.some(
+        (s) =>
+            relationship.test(s.fragment.text) ||
+            permissionChange(s.fragment.text) ||
+            timelineSignal(s.fragment.text) ||
+            historyClue(s.fragment.text),
+    );
+export function reviewQueue(units, done, globalHits = [], rules = []) {
+    const history = rules.some(isHistoryRule);
+    const covered = new Set(globalHits.filter((h) => isHistoryRule(h.rule)).map((h) => h.ref));
     const pendingRefs = new Set(globalHits.filter((h) => h.state === 'pending').map((h) => h.ref));
     const long = units.reduce((n, u) => n + (u.kind === 'task' ? 0 : size(u)), 0) > 12000;
     const selected = [];
@@ -110,16 +120,30 @@ export function reviewQueue(units, done, globalHits = []) {
             row.hits.some((h) => h.state === 'pending') || u.sources.some((s) => pendingRefs.has(s.meta.ref));
         const linked =
             row.hits.some((h) => disputed.has(h.rule.id)) || row.dismissed.some((k) => disputed.has(k));
+        // Reuse the existing review slots when the global receipt and the
+        // local row both overlooked a possible relationship-history event.
+        const missedHistory =
+            history &&
+            !row.hits.some((h) => isHistoryRule(h.rule)) &&
+            u.data.execution !== 'inactive' &&
+            u.sources.some(
+                ({ fragment, meta }) =>
+                    !covered.has(meta.ref) &&
+                    (u.kind === 'field' || meta.field === 'content') &&
+                    historyClue(fragment.text),
+            );
         const task = u.kind === 'task';
         const priority = task
             ? 5
             : pending || row.type === 'uncertain' || needsBranchReview(u)
               ? 4
-              : long && u.kind === 'entry' && (relevant(u) || linked)
-                ? linked
-                    ? 2
-                    : 3
-                : 0;
+              : missedHistory
+                ? 3
+                : long && u.kind === 'entry' && (relevant(u) || linked)
+                  ? linked
+                      ? 2
+                      : 3
+                  : 0;
         if (priority) selected.push({ u, priority });
     }
     return selected.sort((a, b) => b.priority - a.priority).map((x) => x.u);
@@ -178,6 +202,8 @@ export function reviewContext(units, targets, done = null) {
                 const score =
                     (anchors.has(span.ref + '/' + Math.floor(span.start / 160)) ? 8 : 0) +
                     (primary && branch.test(text) ? 10 : 0) +
+                    relationshipWeight(text) +
+                    (historyClue(text) ? 4 : 0) +
                     (permissionChange(text) ? 8 : relationship.test(text) ? 5 : 0) +
                     (i === 0 ? 2 : 0) +
                     (i === lines.length - 1 ? 1 : 0);
