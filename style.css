@@ -181,6 +181,63 @@ dialog.ci-editor {
     font-weight: bold;
 }
 
+.ci-panel .ci-run,
+.ci-panel .ci-trust:not(:empty) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+}
+.ci-panel .ci-run progress {
+    flex: 1;
+    min-width: 70px;
+    accent-color: #68b4a3;
+}
+.ci-panel .ci-trust input[type='number'] {
+    width: 100px;
+}
+.ci-panel .ci-trust label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+button.ci-return {
+    position: fixed;
+    z-index: 2147483000;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    right: 12px;
+    max-width: min(360px, 90vw);
+    padding: 11px 16px;
+    border: 1px solid #79b6d9;
+    border-radius: 18px;
+    background: #192b3c;
+    color: white;
+    box-shadow: 0 4px 18px #0004;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+.ci-panel .ci-estimate-value {
+    display: block;
+    font-size: 0.87em;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.9;
+}
+.ci-panel .ci-modes button.ci-suggested {
+    box-shadow: inset 0 -3px #68b4a3;
+}
+.ci-panel .ci-estimate {
+    display: block;
+    margin: 5px 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.ci-panel .ci-estimate:empty {
+    display: none;
+}
 .ci-panel .ci-modes {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -837,7 +894,7 @@ dialog.ci-help[open] {
     font-size: 14px;
     border-radius: 16px;
 }
-.ci-main:not(:has(.ci-card-title)) .ci-language {
+.ci-main:not(:has(.ci-card-title, .ci-history)) .ci-language {
     display: none;
 }
 .ci-panel:lang(en) .ci-plans button,
@@ -856,40 +913,498 @@ dialog.ci-help[open] {
     }
 }
 
-.ci-panel .ci-advanced { margin: 8px 0; }
-.ci-panel .ci-specialist-editor > label {display:grid; gap:5px; margin-bottom:12px;}
-.ci-panel .ci-specialist-editor :is(input:not([type=checkbox]),textarea){width:100%;box-sizing:border-box;}
-.ci-panel .ci-specialist-editor textarea {resize:vertical;height:auto;}
-.ci-panel .ci-specialist-editor details label {display:flex; align-items:center; gap:8px; margin:8px 0;}
-.ci-panel .ci-specialist-editor input[type=checkbox] {width:auto;}
-.ci-panel .ci-specialist-preview {display:grid; gap:6px; margin:10px 0; white-space:pre-wrap; overflow-wrap:anywhere}
-.ci-panel .ci-specialist-result {margin:14px 0}
-.ci-panel .ci-specialist-text {overflow:auto;overflow-wrap:anywhere;line-height:1.6;}
-.ci-panel .ci-specialist-text table {width:100%;border-collapse:collapse;}
-.ci-panel .ci-specialist-text :is(td,th) {border:1px solid #8887; text-align:start; padding:6px;}
-
-.ci-panel .ci-template {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 10px;
-    padding: 7px 0;
-    border-bottom: 1px solid #8884;
+.ci-panel .ci-advanced {
+    margin: 8px 0;
 }
-.ci-panel .ci-template details { border: 0; margin: 0; padding: 0; }
-.ci-panel .ci-template summary { cursor: pointer; padding: 9px 0; }
-.ci-panel .ci-template details[open] { grid-column: 1 / -1; }
-.ci-panel .ci-template details[open] + button { justify-self: start; }
-.ci-panel .ci-specialist-verdict { font-weight: 600; margin: 14px 0; }
+.ci-panel .ci-specialist-editor > label {
+    display: grid;
+    gap: 5px;
+    margin-bottom: 12px;
+}
+.ci-panel .ci-specialist-editor :is(input:not([type='checkbox']), textarea) {
+    width: 100%;
+    box-sizing: border-box;
+}
+.ci-panel .ci-specialist-editor textarea {
+    resize: vertical;
+    height: auto;
+}
+.ci-panel .ci-specialist-editor details label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+}
+.ci-panel .ci-specialist-editor input[type='checkbox'] {
+    width: auto;
+}
+.ci-panel .ci-specialist-preview {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.ci-panel .ci-specialist-result {
+    margin: 14px 0;
+}
+.ci-panel .ci-specialist-text {
+    overflow: auto;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+.ci-panel .ci-specialist-text table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.ci-panel .ci-specialist-text :is(td, th) {
+    border: 1px solid #8887;
+    text-align: start;
+    padding: 6px;
+}
+
+.ci-panel .ci-specialist-sources {
+    margin: 0;
+    padding: 6px 0 0;
+    border: 0;
+}
+.ci-panel .ci-personal {
+    margin: 6px 0 16px;
+    padding: 12px 0 0;
+}
+.ci-panel .ci-analysis-head,
+.ci-panel .ci-analysis-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.ci-panel .ci-analysis-head {
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+.ci-panel .ci-analysis-head h3 {
+    margin: 0;
+    flex: none;
+    min-width: 0;
+    font-size: 17px;
+}
+.ci-panel .ci-analysis-head small {
+    margin-inline-start: 8px;
+    opacity: 0.72;
+    font-weight: 400;
+}
+.ci-panel .ci-analysis-tools button {
+    font-size: 14px;
+    min-height: 36px;
+    padding: 6px 9px;
+}
+.ci-panel .ci-personal > .ci-warning:empty {
+    display: none;
+}
+.ci-panel .ci-analysis-list {
+    margin-top: 10px;
+    border: 1px solid var(--ci-line);
+    border-radius: 12px;
+    background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.ci-panel .ci-analysis-list > :is(p, label) {
+    padding: 12px;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.ci-panel .ci-analysis-list > label + label,
+.ci-panel .ci-analysis-entry + .ci-analysis-entry {
+    border-top: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+}
+.ci-panel .ci-templates {
+    margin: 0;
+    padding: 7px 0 0;
+    border: 0;
+    border-top: 1px solid var(--ci-line);
+}
+.ci-panel .ci-templates > summary {
+    opacity: 0.83;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 6px 0;
+}
+.ci-panel .ci-analysis-entry {
+    position: relative;
+    padding: 0 12px;
+}
+.ci-panel .ci-analysis-entry > details {
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+.ci-panel .ci-analysis-entry > details > summary {
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 17px 70px 15px 0;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+.ci-panel .ci-analysis-entry summary small {
+    display: block;
+    font-weight: 400;
+    opacity: 0.76;
+    line-height: 1.45;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ci-panel .ci-analysis-entry .ci-specialist-run {
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 10px;
+    min-height: 36px;
+    min-width: 58px;
+    line-height: 20px;
+    font-size: 14px;
+    padding: 6px 10px;
+}
+.ci-panel .ci-analysis-entry > details[open] {
+    padding-bottom: 4px;
+}
+.ci-panel .ci-templates .ci-analysis-entry summary {
+    font-size: 15px;
+    font-weight: 400;
+}
+.ci-panel .ci-templates .ci-specialist-run {
+    background: transparent;
+}
+.ci-panel .ci-specialist-verdict {
+    font-weight: 600;
+    margin: 14px 0;
+}
 
 .ci-panel .ci-specialist-sources > label {
     display: grid;
     gap: 6px;
     margin-top: 10px;
 }
-.ci-panel .ci-specialist-sources :is(select, input[type=search]) {
+.ci-panel .ci-specialist-sources :is(select, input[type='search']) {
     width: 100%;
     min-width: 0;
     margin: 4px 0;
 }
-.ci-panel .ci-specialist-sources summary { overflow-wrap: anywhere; }
+.ci-panel .ci-specialist-sources summary {
+    overflow-wrap: anywhere;
+}
+
+/* The content scrolls independently of the primary action. */
+dialog.ci-main[open] {
+    box-sizing: border-box;
+    padding: 14px 19px;
+    width: min(640px, 96vw);
+    height: min(816px, 94dvh);
+    max-height: 96dvh;
+}
+.ci-main :is(.ci-top, .ci-tabs, .ci-dock) {
+    flex: none;
+}
+.ci-main .ci-top,
+.ci-card-search .ci-search-top,
+.ci-card-search .ci-search-fields {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ci-main .ci-top strong,
+.ci-card-search .ci-search-top strong {
+    font-size: 17px;
+    min-width: 0;
+    flex: 1;
+}
+.ci-main .ci-top button,
+.ci-main .ci-top .ci-language {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    min-width: 0;
+    flex: none;
+    position: relative;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 18px;
+    border: 1px solid var(--ci-line);
+    cursor: pointer;
+}
+.ci-main .ci-top .ci-language select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+}
+.ci-main .ci-top .ci-language:focus-within {
+    outline: 2px solid #9ed4ff;
+}
+.ci-main .ci-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--ci-line);
+    margin: 5px 0 7px;
+}
+.ci-main .ci-tabs button {
+    flex: 1;
+    background: none;
+    color: inherit;
+    border: 0;
+    border-radius: 0;
+    padding: 9px 2px;
+    opacity: 0.74;
+    font-size: 15px;
+    border-bottom: 3px solid transparent;
+}
+.ci-main .ci-tabs button[aria-pressed='true'] {
+    opacity: 1;
+    font-weight: 700;
+    border-color: #9ed4ff;
+}
+.ci-main .ci-main-scroll {
+    flex: 1;
+    padding-inline: 1px;
+}
+.ci-main .ci-dock {
+    border-top: 1px solid var(--ci-line);
+    padding-top: 4px;
+}
+.ci-main .ci-dock .ci-start {
+    margin: 3px 0 0;
+    min-height: 44px;
+    padding: 9px;
+    font-weight: 700;
+}
+.ci-main .ci-dock .ci-connection .ci-row {
+    margin: 3px 0 5px;
+}
+.ci-main .ci-dock .ci-connection select {
+    padding-block: 6px;
+}
+.ci-main:not(:has(.ci-card-title, .ci-history)) :is(.ci-tabs, .ci-top .ci-language),
+.ci-main:not(:has(.ci-card-title)) .ci-dock,
+.ci-main .ci-dock:empty {
+    display: none;
+}
+.ci-panel :is(.ci-card-open, .ci-card-option) {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    text-align: start;
+    gap: 12px;
+    padding: 8px 10px;
+}
+.ci-panel .ci-card-caption {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+}
+.ci-panel .ci-card-caption > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.45;
+}
+.ci-panel .ci-card-caption small {
+    opacity: 0.7;
+    font-size: 12px;
+}
+.ci-panel .ci-change-card {
+    font-size: 14px;
+}
+.ci-panel .ci-portrait {
+    flex: none;
+    display: grid;
+    place-items: center;
+    position: relative;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    overflow: hidden;
+    font-weight: 700;
+    font-size: 18px;
+}
+.ci-panel .ci-portrait img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.ci-main .ci-sources,
+.ci-main .ci-relationship {
+    margin: 0;
+    padding: 0;
+}
+.ci-main .ci-sources summary {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    list-style-position: inside;
+    padding: 6px 0 9px;
+}
+.ci-main .ci-relationship {
+    border-top: 1px solid var(--ci-line);
+}
+.ci-main .ci-relationship .ci-plans {
+    max-height: clamp(111px, 22dvh, 180px);
+    scroll-padding: 2px;
+}
+.ci-main .ci-relationship .ci-plans button {
+    min-height: 38px;
+}
+.ci-main .ci-relationship .ci-filter-tools,
+.ci-main .ci-exceptions {
+    margin: 0;
+    padding: 0;
+}
+.ci-main .ci-filter-tools summary,
+.ci-main .ci-exceptions summary {
+    padding: 6px 0;
+    font-size: 14px;
+    cursor: pointer;
+}
+.ci-main .ci-mode-hint {
+    display: block;
+    margin-bottom: 8px;
+}
+.ci-main .ci-history details {
+    padding-block: 10px;
+}
+.ci-main .ci-history summary small {
+    margin-inline-start: 12px;
+}
+.ci-main .ci-history p {
+    white-space: pre-line;
+}
+dialog.ci-card-search[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    width: min(540px, 95vw);
+    height: min(680px, 82dvh);
+    padding: 16px;
+    gap: 12px;
+    box-sizing: border-box;
+}
+.ci-panel.ci-card-search .ci-search-fields input {
+    min-width: 0;
+    flex: 1;
+    width: 0;
+}
+.ci-panel.ci-card-search .ci-search-fields select {
+    width: auto;
+    max-width: 42%;
+}
+.ci-card-list {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: 5px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.ci-card-list button {
+    flex: none;
+}
+.ci-card-list .ci-card-option[aria-pressed='true'] {
+    border-color: #9ed4ff;
+    background: #71a8dc29;
+}
+@media (max-width: 560px) {
+    .ci-main .ci-relationship .ci-plans {
+        max-height: clamp(102px, 20dvh, 149px);
+    }
+    dialog.ci-main[open] {
+        padding: 10px 12px;
+        height: 96dvh;
+    }
+    .ci-main .ci-tabs button {
+        font-size: 14px;
+        padding-block: 7px;
+    }
+    .ci-main .ci-plans {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ci-main .ci-connection .ci-row > span {
+        display: none;
+    }
+    .ci-main .ci-top strong {
+        font-size: 16px;
+    }
+    .ci-main .ci-top {
+        gap: 5px;
+    }
+    .ci-main .ci-modes button {
+        font-size: 13px;
+    }
+}
+@media (max-height: 480px) {
+    dialog.ci-main[open] {
+        padding-block: 5px;
+    }
+    .ci-main .ci-dock {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .ci-main .ci-dock .ci-start {
+        width: 36%;
+        font-size: 14px;
+    }
+    .ci-main .ci-dock .ci-connection {
+        flex: 1;
+        min-width: 0;
+    }
+    .ci-main .ci-connection .ci-row > span {
+        display: none;
+    }
+    .ci-main .ci-tabs button {
+        padding-block: 3px;
+    }
+}
+
+.ci-panel .ci-duplicate {
+    border: 1px solid var(--ci-line);
+    border-left: 4px solid #95caff;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: color-mix(in srgb, #95caff 8%, transparent);
+}
+.ci-panel .ci-duplicate :is(strong, small) {
+    display: block;
+}
+.ci-panel .ci-duplicate details {
+    margin: 6px 0 0;
+    padding: 6px 0 0;
+}
+.ci-panel .ci-duplicate summary {
+    cursor: pointer;
+}
+.ci-panel .ci-archive-text p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+.ci-panel .ci-history .ci-row input {
+    flex: 1;
+    min-width: 115px;
+}
+.ci-panel .ci-history summary {
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.ci-panel .ci-history summary small {
+    display: block;
+    margin: 4px 0;
+}
+.ci-panel .ci-history summary div {
+    font-weight: 650;
+}

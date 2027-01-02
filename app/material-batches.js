@@ -41,6 +41,12 @@ export function materialBatches(units, materials, limit, maxTargets = Infinity) 
     return batches;
 }
 
+// Keep small books intact. Split dense books before reaching the transport ceiling
+// so a local edit can leave other requests byte-identical.
+export function adaptiveLimit(count, chars, compacted, maximum) {
+    return count > 160 && (compacted || chars >= 120000) ? Math.min(160, maximum) : maximum;
+}
+
 export function auditBatches(units, limit, maxTargets) {
     const { materials } = passages(units);
     if (units.length <= maxTargets && JSON.stringify(materials).length <= limit) return null;

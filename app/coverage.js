@@ -1,6 +1,7 @@
 import { shareTriggers } from '../domain/trigger-dictionary.js';
 import { compactTriggers, triggerInstruction } from '../domain/trigger-products.js';
-import { auditBatches } from './material-batches.js';
+import { incremental } from './incremental.js';
+import { auditBatches, adaptiveLimit } from './material-batches.js';
 import { checkSourceSize, checkSize, limits } from './capacity.js';
 import { recovery, overviewReceipt } from './recovery.js';
 import { RequestError } from '../domain/request-error.js';
@@ -43,7 +44,13 @@ export function coveragePlan(report, focused = false) {
     const length = JSON.stringify(units.map((u) => u.data)).length;
     if (!units.length) throw new InspectionInputError('没有可检查的正文，未发起请求。');
     if (!focused) checkSize(length, limits.focused);
-    const batches = focused ? auditBatches(units, limits.focused - 16000, limits.units) : null;
+    const batches = focused
+        ? auditBatches(
+              units,
+              limits.focused - 16000,
+              adaptiveLimit(units.length, length, compacted, limits.units),
+          )
+        : null;
     const extra = focused ? Math.min(6, Math.ceil(units.length / reviewBatchSize)) : 0;
     const requests = Math.min(40, 5 + Math.ceil(units.length / 4) + extra + Number(focused));
     const rounds = batches?.length ?? 1;
@@ -180,10 +187,11 @@ export async function coverageAnalysis({
     // Repair just the global labels under the next explicit authorization.
     const repairGlobal = !plan.batches && checkpoint.initial > 0 && !checkpoint.verdict;
 
+    const reuse = incremental(plan.batches && route.memory, done);
     const fillMaterial = focused ? fillContext : context;
     const fits = (material) =>
         JSON.stringify(focused ? passages(material).materials : material.map((u) => u.data)).length <= 72000;
-    async function ask(messages, stage, targets = []) {
+    async function ask(messages, stage, targets = [], owner) {
         messages = messages.map((m) =>
             m.role === 'system'
                 ? {
@@ -210,7 +218,9 @@ export async function coverageAnalysis({
                 first || !targets.length ? length <= 90000 : !targets.every((t) => truncated.has(t.id));
             body.thinking = { type: think ? 'enabled' : 'disabled' };
         }
-        return session.send(stage, body, { validate: first && focused ? overviewReceipt : undefined });
+        const request = () =>
+            session.send(stage, body, { validate: first && focused ? overviewReceipt : undefined });
+        return owner ? reuse.request(owner, first, body, signal, request) : request();
     }
     async function send(material, targets, first, second = null) {
         const repair = first && !focused ? null : (second ?? passages(material));
@@ -221,7 +231,8 @@ export async function coverageAnalysis({
                   ? focusedMessages(material, targets, rules, repair, !!second, taskGuidance)
                   : coverageMessages(material, targets, rules, repair);
         if (first && focused && brief) messages[0].content += brief.instruction;
-        const reply = await ask(messages, first ? 'overview' : second ? 'review' : 'fill', targets);
+        const receipt = first ? reuse.begin(targets) : second ? null : reuse.owner(targets[0]);
+        const reply = await ask(messages, first ? 'overview' : second ? 'review' : 'fill', targets, receipt);
         if (!first) {
             for (const t of targets) {
                 if (reply.choices?.[0]?.finish_reason === 'length') truncated.add(t.id);
@@ -232,7 +243,10 @@ export async function coverageAnalysis({
         if (!second) {
             const before = done.size;
             accept(response, targets, rules, done, repair, focused);
-            if (!first) session.stalled(done.size > before);
+            if (!first) {
+                session.stalled(done.size > before);
+                if (done.size > before) reuse.commit(receipt);
+            }
             if (focused && first) {
                 try {
                     const verdict = auditVerdict(response, repair, rules);
@@ -240,10 +254,11 @@ export async function coverageAnalysis({
                         const pending = missingRules(rules, verdict, verdict.findings);
                         if (pending.length) {
                             const repaired = await repairRules(repair, pending, (messages) =>
-                                ask(messages, 'fill'),
+                                ask(messages, 'fill', [], receipt),
                             );
                             globalHits.push(...repaired);
                         }
+                        reuse.commit(receipt);
                     } else checkpoint.verdict = verdict;
                     globalHits.push(...verdict.findings);
                     brief?.collect(response?.notes, repair.spans);
@@ -299,6 +314,8 @@ export async function coverageAnalysis({
                 if (focused && meter.usage.calls >= plan.requests - plan.extra - 1) break;
                 signal.throwIfAborted();
                 let n = Math.min(size, todo.length);
+                // Isolate repairs so an unrelated batch edit cannot invalidate their context.
+                while (n > 1 && todo.slice(0, n).some((u) => reuse.owner(u) !== reuse.owner(todo[0]))) n--;
                 let targets = todo.slice(0, n),
                     material = fillMaterial(units, targets);
                 while (n > 1 && !fits(material)) {
@@ -312,7 +329,7 @@ export async function coverageAnalysis({
     }
     async function reviewPending() {
         if (!reviewOnly) {
-            const candidates = reviewQueue(units, done, globalHits, rules);
+            const candidates = reviewQueue(units, done, globalHits, rules, plan.batches);
             // A confirmed review can change priority. Preserve its original slot
             // and never re-enqueue a target that has already passed validation.
             const selectedIds = new Set(review.selected);

@@ -1,3 +1,10 @@
+import { quickGrant, batchMemory } from '../app/scan-session.js';
+import { grantNotice } from './trust.js';
+import { runStatus } from './run-status.js';
+import { cardChoices } from '../domain/card-choices.js';
+import { modeEstimate } from './mode-estimate.js';
+import { cardPicker } from './card-picker.js';
+import { sessionHistory } from './session-history.js';
 import { openSpecialists } from './specialists.js';
 import { recoveryButtons } from './recovery-controls.js';
 import { interfaceLocale, languageChoice, setLanguage, tr } from './locale.js';
@@ -18,6 +25,9 @@ import { button, el, row, select } from './dom.js';
 const showMoreTools = false;
 
 export function openPanel({
+    initialAvatar,
+    accountStorage,
+    historyStorage,
     specialists,
     sessions,
     reader,
@@ -35,17 +45,24 @@ export function openPanel({
     const inspect = inspection();
     const cache = checkpoints();
     const pending = sessions?.info();
-    selected = pending?.selection;
+    selected = initialAvatar ? { avatar: initialAvatar } : pending?.selection;
     const config = { choice: null, model: defaults.model, mode: pending ? 'focused' : 'avoid' };
     const resolve = () => models.resolve(config.choice, config.model);
-    const close = () => dialog.close();
-    body.append(header, content);
-    const foot = el('div', '', 'ci-help-footer');
+    const close = () => (task.active ? task.minimize() : dialog.close());
+    const choices = cardChoices(accountStorage);
+    const history = sessionHistory(historyStorage);
+    const tabs = el('nav', '', 'ci-tabs');
+    const dock = el('div', '', 'ci-dock');
+    const drafts = new Map();
+    const task = runStatus(dialog, header, tabs, dock);
+    const trust = quickGrant();
+    const batches = batchMemory();
+    dialog.restoreInspector = task.restore;
+    let tab = 'basic',
+        specialistSelection;
+    body.append(content);
     function chrome() {
         dialog.lang = interfaceLocale();
-        header.replaceChildren(
-            row(el('strong', tr('CardInspector  /  角色卡避雷')), button(tr('关闭'), close)),
-        );
         const language = select(
             [
                 ['auto', tr('跟随酒馆')],
@@ -54,28 +71,53 @@ export function openPanel({
             ],
             languageChoice(),
             (value) => {
-                if (!content.querySelector('.ci-card-title')) return;
                 setLanguage(value);
                 const entry = document.getElementById('card-inspector-open');
                 if (entry) entry.textContent = tr('角色卡避雷 · CardInspector');
-                chrome();
                 draw();
-                foot.querySelector('select').focus();
+                header.querySelector('select').focus();
             },
         );
         language.setAttribute('aria-label', '语言 / Language');
         const switcher = el('label', '🌐', 'ci-language');
+        switcher.title = '语言 / Language';
         switcher.append(language);
-        foot.replaceChildren(switcher, helpButton());
+        const help = helpButton();
+        help.textContent = '?';
+        const closeButton = button('×', close);
+        closeButton.setAttribute('aria-label', tr('关闭'));
+        closeButton.title = tr('关闭');
+        header.className = 'ci-top';
+        header.replaceChildren(el('strong', 'CardInspector'), switcher, help, closeButton);
+        tabs.replaceChildren();
+        for (const [key, title] of [
+            ['basic', '基础检查'],
+            ['special', '专项审查'],
+            ['history', '检查记录'],
+        ]) {
+            const b = button(tr(title), () => {
+                if (tab !== key) {
+                    tab = key;
+                    draw();
+                    tabs.querySelector('[aria-pressed=true]').focus();
+                }
+            });
+            b.setAttribute('aria-pressed', String(tab === key));
+            b.dataset.page = key;
+            tabs.append(b);
+        }
     }
-    chrome();
-    dialog.append(body, foot);
+    dialog.append(header, tabs, body, dock);
     document.body.append(dialog);
     dialog.onclose = () => {
+        if (task.onClose()) return;
+        trust.clear();
+        batches.clear();
         job?.abort();
         cache.clear();
         dialog.remove();
     };
+    chrome();
     dialog.showModal();
     try {
         state = loadLibrary(settings.load());
@@ -95,11 +137,58 @@ export function openPanel({
         job?.abort();
         job = new AbortController();
         content.replaceChildren();
+        dock.replaceChildren();
+        body.scrollTop = 0;
+        chrome();
+        if (tab === 'history') return history.show(content);
+        if (tab === 'special') {
+            const cards = reader.cards();
+            const current =
+                cards.find((c) => c.id === specialistSelection?.avatar) ??
+                cards.find((c) => c.id === selected?.avatar) ??
+                cards.find((c) => c.current) ??
+                cards[0];
+            if (!current) {
+                content.append(el('p', tr('没有可用角色卡'), 'ci-card-title'));
+                return;
+            }
+            const selection =
+                specialistSelection?.avatar === current.id
+                    ? specialistSelection
+                    : selected?.avatar === current.id
+                      ? selected
+                      : { avatar: current.id };
+            const connectionBox = el('div');
+            dock.append(connectionBox);
+            connection(connectionBox, models, config, job.signal);
+            return openSpecialists({
+                task,
+                root: content,
+                store: specialists,
+                back: () => {
+                    tab = 'basic';
+                    draw();
+                },
+                signal: job.signal,
+                resolve,
+                reader: revisionReader ?? reader,
+                catalog: reader,
+                selection,
+                choices,
+                drafts,
+                history,
+                remember: (value) => {
+                    specialistSelection = value;
+                },
+            });
+        }
         if (edit) return manageLibrary(content, state, save, () => draw());
         choose({
             root: content,
             reader,
             previous: selected,
+            dock,
+            choices,
             signal: job.signal,
             remember: (value) => {
                 selected = value;
@@ -108,7 +197,10 @@ export function openPanel({
 
             revision: { revisionReader, download, importer },
             ai: {
-                specialists,
+                task,
+                trust,
+                batches,
+                history,
                 sessions,
                 current: () => compose(state),
                 inspect,
@@ -130,27 +222,26 @@ export function openPanel({
     draw();
 }
 
-function choose({ root, reader, previous, signal, remember, back, revision, ai }) {
+function choose({ root, reader, previous, signal, remember, back, revision, ai, dock, choices }) {
     const cards = reader.cards();
     if (!cards.length) {
         root.append(el('p', tr('没有可用角色卡'), 'ci-card-title'));
         return;
     }
     const current = cards.find((c) => c.id === previous?.avatar) ?? cards.find((c) => c.current) ?? cards[0];
-    const picker = select(
-        cards.map((c) => [c.id, c.label]),
-        current.id,
-        refresh,
-    );
+    const picker = cardPicker(cards, current, choices, refresh, signal);
     const options = el('div');
-    picker.className = 'ci-wide';
-    picker.setAttribute('aria-label', tr('角色卡'));
-    root.append(el('p', tr('角色卡'), 'ci-card-title'), picker, options);
-    let sequence = 0;
+    root.append(picker.root, options);
+    let sequence = 0,
+        preview;
+    signal.addEventListener('abort', () => preview?.cancel(), { once: true });
     async function refresh() {
+        preview?.cancel();
+        preview = null;
+        dock.replaceChildren();
         const token = ++sequence;
         const avatar = picker.value;
-        const saved = previous?.avatar === avatar ? previous : null;
+        const saved = previous?.avatar === avatar && previous.books ? previous : null;
         // A language switch during an async read must keep the new card, not the previous one.
         remember(saved ?? { avatar });
         options.replaceChildren(el('p', tr('读取来源清单…')));
@@ -165,7 +256,7 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
             return;
         }
         const data = result.value;
-        const choices = [
+        const modeChoices = [
             ['avoid', tr('快速避雷'), tr('重点抽查，最多两次请求，不自动转全量。')],
             ['oneshot', tr('全量检查'), tr('一次提交全部所选材料，按标签显示结果，不补发。')],
             ['focused', tr('深度审查'), tr('逐项核对来源并复核疑点，适合修卡。耗时和用量较高。')],
@@ -177,9 +268,9 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         function setMode(mode) {
             ai.config.mode = mode;
             for (const b of modes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
-            hint.textContent = choices.find(([k]) => k === mode)[2];
+            hint.textContent = modeChoices.find(([k]) => k === mode)[2];
         }
-        for (const [key, name] of choices) {
+        for (const [key, name] of modeChoices) {
             const b = button(name, () => setMode(key));
             b.dataset.mode = key;
             modes.append(b);
@@ -188,20 +279,33 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
         let current = ai.current();
         const start = button(tr('开始检查'), () => run(ai.config.mode), 'ci-primary ci-start');
         const count = el('small');
+        const selection = () => ({ ...previous, books: selectedBooks() });
+        const local = { card: async () => data, book: (id, signal) => reader.book(id, signal) };
+        function estimate() {
+            preview?.schedule(local, selection(), current.rules, unavailable);
+        }
         function update() {
+            estimate();
             start.disabled = !current.rules.length;
             count.hidden = !start.disabled;
-            count.textContent = tr('基础检查需选择雷点，高级功能可独立使用。');
+            count.textContent = tr('基础检查需选择雷点，专项审查可独立使用。');
         }
         const { selectedBooks, unavailable } = bookPicker({
             data,
             catalog: books.value,
-            saved,
+            saved: saved ?? choices.get(avatar, data.extensions?.world),
+            onEdit: (next) => choices.set(avatar, data.extensions?.world, next),
+            reset: () => {
+                choices.set(avatar, null, null);
+                previous = null;
+                refresh();
+            },
             options,
             refresh,
             change: (next) => {
                 previous = { avatar, ...next };
                 remember(previous);
+                estimate();
             },
         });
         const advanced = el('details');
@@ -213,7 +317,9 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
             extra.hidden = !current.rules.length;
             return current.policy;
         });
-        options.append(bar, count, modes, hint, connectionBox);
+        hint.className = 'ci-mode-hint';
+        preview = modeEstimate(modes);
+        options.append(bar, count, modes, preview.note, hint, grantNotice(ai.trust));
         const pending = ai.sessions?.info();
         if (ai.sessions?.storageFailed?.())
             options.append(
@@ -254,28 +360,13 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
             options.append(notice);
             start.textContent = tr('开始新检查');
         }
-        options.append(
-            start,
-            button(
-                tr('高级功能'),
-                () =>
-                    openSpecialists({
-                        root,
-                        store: ai.specialists,
-                        back,
-                        signal,
-                        resolve: ai.resolve,
-                        reader: revision.revisionReader ?? reader,
-                        catalog: reader,
-                        selection: previous,
-                    }),
-                'ci-manage ci-advanced',
-            ),
-        );
+        dock.append(connectionBox, start);
         if (showMoreTools) options.append(advanced);
         connection(connectionBox, ai.models, ai.config, signal);
-        const session = () =>
-            actions({
+        const session = () => {
+            preview?.cancel();
+            dock.replaceChildren();
+            return actions({
                 root,
                 reader,
                 rules: current.rules,
@@ -283,9 +374,10 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
                 back,
                 revision,
                 ai: { ...ai, policy: current.policy, strictness: current.strictness },
-                selection: () => ({ ...previous, books: selectedBooks() }),
+                selection,
                 unavailable,
             });
+        };
         const run = (mode) => session().run(mode);
         const extra = el('div');
         extra.append(

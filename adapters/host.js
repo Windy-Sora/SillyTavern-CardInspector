@@ -1,3 +1,5 @@
+import { historyStore } from './history-store.js';
+
 // This is the only boundary with SillyTavern. Never select a character to load it.
 async function legacyNames() {
     const module = await import(new URL('scripts/world-info.js', document.baseURI).href);
@@ -13,6 +15,9 @@ export function host(getContext, fallback = legacyNames) {
                 .filter((c) => c?.avatar)
                 .map((c) => ({
                     id: c.avatar,
+                    name: c.name,
+                    added: c.date_added,
+                    lastChat: c.date_last_chat,
                     label: c.name + ' · ' + c.avatar,
                     current: c === characters[characterId],
                 }));
@@ -66,6 +71,8 @@ export function host(getContext, fallback = legacyNames) {
     return {
         reader,
         revisionReader,
+        historyStorage: historyStore(getContext().accountStorage),
+        accountStorage: getContext().accountStorage,
         specialists: {
             load: () => getContext().extensionSettings.cardInspectorSpecialists,
             save(value) {

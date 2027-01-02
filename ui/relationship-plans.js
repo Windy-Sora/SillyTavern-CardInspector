@@ -154,14 +154,14 @@ export function riskBar(get, save, manage, refresh) {
         if (confirm(tr('恢复默认排列、勾选和豁免设置？自定义按钮会隐藏，编辑过的规则会保留。')))
             change(resetLayout(get()), true);
     });
-    picker.append(
-        heading,
-        grid,
-        note,
-        row(rangeButton, reset),
+    const tools = el('details', '', 'ci-filter-tools');
+    tools.append(
+        el('summary', tr('管理雷点')),
         button(tr('＋ 自定义与管理雷点'), manage, 'ci-manage'),
+        row(rangeButton, reset),
     );
-    section.append(picker, prefs);
+    picker.append(heading, grid, note);
+    section.append(picker, tools, prefs);
     render();
     sync(compose(get()).policy);
     return section;

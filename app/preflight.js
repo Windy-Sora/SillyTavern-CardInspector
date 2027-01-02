@@ -14,7 +14,7 @@ export function firstRequest(plan, report, rules, language) {
     if (plan.only) return null;
     if (plan.mode === 'avoid') {
         const job = sample(plan, report, rules, language);
-        return job ? estimateInput(job.messages) : { blocked: true };
+        return job ? { ...estimateInput(job.messages), sampled: !!job.packet.partial } : { blocked: true };
     }
     if (plan.mode === 'oneshot') {
         const packet = decisionPacket(plan.units, report.hits, Infinity);

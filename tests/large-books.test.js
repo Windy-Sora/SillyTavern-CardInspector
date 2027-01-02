@@ -60,13 +60,14 @@ for (const mode of ['avoid', 'oneshot', 'focused']) {
         assert.ok(report.degraded.length);
         const { sent, result } = await run(mode, report);
         assert.deepEqual(result.errors, []);
-        assert.equal(sent.length, 1);
-        const entries = sent[0].filter((m) => m.id.startsWith('E'));
+        assert.equal(sent.length, mode === 'focused' ? 7 : 1);
+        const entries = sent.flat().filter((m) => m.id.startsWith('E'));
         if (mode === 'avoid') {
             assert.ok(entries.length > 0 && entries.length < 500);
             assert.ok(result.decision.sampled);
         } else {
             assert.equal(entries.length, 500);
+            assert.equal(new Set(entries.map((entry) => entry.id)).size, 500);
             assert.ok(JSON.stringify(entries.at(-1)).includes(tail));
             assert.ok(result.complete);
         }

@@ -1,9 +1,14 @@
+import { connectionKey } from '../app/scan-session.js';
+import { trustControls } from './trust.js';
+import { captureSources, reportKeys, canReuseScan } from '../app/report-cache.js';
+import { recordId } from './session-history.js';
+
 import { firstRequest } from '../app/preflight.js';
 import { CapacityError } from '../app/capacity.js';
 import { capacityNotice } from './capacity.js';
 import { attemptPlan } from '../app/deep-session.js';
 import { reportCopy } from './report-copy.js';
-import { tr, reportLocale } from './locale.js';
+import { tr, reportLocale, interfaceLocale } from './locale.js';
 import { reviewer } from '../app/review.js';
 import { analysisPlan, analyze } from '../app/pipeline.js';
 import { summary, consent } from './summary.js';
@@ -50,6 +55,7 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
         root.replaceChildren(status, button(tr('取消'), back));
         try {
             const chosen = selection();
+            const cardLabel = reader.cards().find((c) => c.id === chosen.avatar)?.label ?? chosen.avatar;
             const onSource = (i, n) => {
                 status.textContent = tr('正在检查来源 ') + (i + 1) + ' / ' + n;
             };
@@ -65,25 +71,77 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
             };
             if (sessions && unavailable) throw new InspectionInputError('无法核对已保存的材料，未发起请求。');
             const job = sessions ? await sessions.prepare(options, resume) : null;
+            const capture = captureSources(revision.revisionReader ?? reader);
             const report =
                 job?.report ??
-                (await scan(reader, { ...chosen, deep, indexed, mode }, rules, signal, onSource));
+                (await scan(
+                    indexed ? capture.reader : reader,
+                    { ...chosen, deep, indexed, mode },
+                    rules,
+                    signal,
+                    onSource,
+                ));
             if (unavailable) missingInput(report, tr('部分书目不可用，扫描仅覆盖确认清单'));
             if (signal.aborted) return;
             if (indexed || mode === 'full') {
+                let keys = {},
+                    model;
                 async function layered() {
                     const plan = job ? attemptPlan(job, only) : analysisPlan(report, mode);
                     const route = await ai.resolve();
                     if (signal.aborted) return;
-                    const allowed = await consent(
-                        root,
-                        route.title,
-                        plan,
-                        signal,
-                        sessions?.info(),
-                        resume,
-                        resume ? null : () => firstRequest(plan, report, rules, reportLocale()),
-                    );
+                    model = route.model;
+                    if (!resume && !unavailable && !report.inputErrors.length && !report.gaps.length)
+                        keys = await reportKeys({
+                            selection: chosen,
+                            versions: job?.versions ?? capture.versions,
+                            version: mode === 'focused' ? 'M16.9-deep-v1' : undefined,
+                            mode,
+                            rules,
+                            policy: ai.policy,
+                            strictness: ai.strictness,
+                            route,
+                            locale: interfaceLocale(),
+                            choice: ai.config?.choice,
+                        });
+                    const matches = await ai.history?.find(keys);
+                    if (signal.aborted) return;
+                    const identity = connectionKey(route, ai.config.choice);
+                    const eligible =
+                        mode === 'avoid' &&
+                        identity &&
+                        keys[reportLocale()] &&
+                        !sessions &&
+                        !ai.sessions?.info() &&
+                        ai.trust;
+                    const preview = resume ? null : () => firstRequest(plan, report, rules, reportLocale());
+                    const skip =
+                        eligible && !matches?.[reportLocale()] && ai.trust.use(identity, plan, preview());
+                    const controls = {};
+                    if (eligible && !skip) controls.trust = trustControls(ai.trust, identity, route);
+                    const reuse = el('input');
+                    reuse.type = 'checkbox';
+                    if (plan.batches && identity && mode === 'focused' && !resume && ai.batches) {
+                        reuse.checked = !Object.values(matches ?? {}).some(Boolean);
+                        controls.reuse = el('label');
+                        controls.reuse.append(
+                            reuse,
+                            document.createTextNode(tr('复用本面板中内容和上下文相同的已核实批次')),
+                        );
+                    }
+                    const allowed =
+                        skip ||
+                        (await consent(
+                            root,
+                            route.title,
+                            plan,
+                            signal,
+                            sessions?.info(),
+                            resume,
+                            preview,
+                            matches,
+                            controls,
+                        ));
                     if (signal.aborted || !allowed) return;
                     const stages = {
                         retry: tr('等待重试'),
@@ -114,13 +172,29 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                     });
                     root.replaceChildren(status, ...(sessions ? [pause] : []), cancel);
                     const language = reportLocale();
+                    const activity = ai.task?.start(status, signal);
+                    let reused = 0,
+                        skippedInput = 0;
+                    const memory = controls.reuse
+                        ? {
+                              cache: ai.batches,
+                              use: reuse.checked,
+                              scope: [identity, chosen, language, ai.strictness, ai.policy, rules],
+                              hit: (tokens) => {
+                                  skippedInput += tokens;
+                                  reused++;
+                                  status.textContent = tr('已复用 {n} 批', { n: reused });
+                                  activity?.update();
+                              },
+                          }
+                        : null;
                     const request = {
                         only: plan.only,
                         ...options,
                         report,
                         plan,
                         cache: ai.cache,
-                        route: { ...route, reportLanguage: language },
+                        route: { ...route, reportLanguage: language, memory },
                         paused: () => pausing,
                         progress: (stage, i, n, verified) => {
                             if (pausing) return;
@@ -134,11 +208,25 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                                 (verified
                                     ? ' · ' + verified.verified + '/' + verified.total + tr(' 项已核实')
                                     : '');
+                            activity?.update(i, n);
                         },
                     };
                     if (job) status.textContent = tr('正在核对已保存的材料…');
-                    const result = job ? await sessions.run(job, request) : await analyze(request);
-                    return result && { ...result, reportLanguage: language };
+                    let result;
+                    try {
+                        result = job ? await sessions.run(job, request) : await analyze(request);
+                        return (
+                            result && {
+                                ...result,
+                                reportLanguage: language,
+                                reused,
+                                skippedInput,
+                                batchCount: memory ? plan.batches.length : 0,
+                            }
+                        );
+                    } finally {
+                        activity?.finish(!!result && !result.errors?.length);
+                    }
                 }
                 const result = indexed
                     ? await layered()
@@ -156,8 +244,15 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                       );
                 if (signal.aborted) return;
                 if (!result) return back();
-                const render = () =>
-                    summary(root, result, report, {
+                const savings = result.batchCount
+                    ? tr('复用 {hits}/{total} 批 · 预计省去约 {tokens} 个初审输入 Token', {
+                          hits: result.reused,
+                          total: result.batchCount,
+                          tokens: result.skippedInput.toLocaleString(),
+                      })
+                    : '';
+                const render = () => {
+                    const snapshot = summary(root, result, report, {
                         storageFailed: sessions?.storageFailed?.(),
                         pending: sessions?.info(),
                         resume: sessions?.info() ? (stage) => run('focused', true, stage) : null,
@@ -169,7 +264,26 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                         repair,
                         deep: () => showDeep(root, report, render, tr('返回报告'), result.reportLanguage),
                     });
-                return render();
+                    if (savings) root.prepend(el('small', savings, 'ci-savings'));
+                    return snapshot;
+                };
+                const snapshot = render();
+                ai.history?.record(recordId(), {
+                    model,
+                    key: keys[result.reportLanguage],
+                    incomplete: unavailable || !canReuseScan(result, report, mode),
+                    avatar: cardLabel,
+                    title: tr(
+                        { avoid: '快速避雷', oneshot: '全量检查', focused: '深度审查' }[mode] ?? '基础检查',
+                    ),
+                    ...snapshot,
+                    details: [
+                        tr('已检查的规则') + ' · ' + rules.map((r) => r.label).join(tr('、')),
+                        ...(savings ? [savings] : []),
+                        snapshot.details,
+                    ].join('\n'),
+                });
+                return;
             }
             if (deep) return showDeep(root, report, back);
             if (mode === 'local') return showReport(root, report, back);

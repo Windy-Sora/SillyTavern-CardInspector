@@ -5,8 +5,28 @@ export const englishHelp = {
         aliases: 'start beginner first scan language English Chinese',
         steps: [
             [
+                'Open from the character editor',
+                'Save edits first. The shield next to Advanced Definitions opens the card you are editing.',
+            ],
+            [
+                'Scan several cards',
+                'Opt into trust at quick scan confirmation and set the first input estimate limit. The next five eligible quick scans send selected materials directly and may incur charges. Changed models, over-limit estimates and duplicate reports require confirmation. Revoke below the modes or close the panel.',
+            ],
+            [
+                'Keep chatting',
+                'Run in background or close the running dialog. Tap the floating status to return. Progress uses the request ceiling and can finish early. Keep this tab open. Use Cancel to stop.',
+            ],
+            [
+                'Recheck a large lorebook',
+                'Large deep scans split automatically. This panel can reuse identical requests after validation, including successful repairs. Savings estimate skipped first-pass input only, not billing. Shared context changes can invalidate several batches. Follow-up reviews and analysis may still incur charges. Uncheck reuse for a fresh scan.',
+            ],
+            [
                 'Pick a character card',
-                'Open World Info and check which lorebooks are selected. Keep the defaults if you are unsure.',
+                'The current character is selected by default. Click the portrait to search or sort. Scan remembers manual lorebook choices by character. Choose Restore linked books to follow the card again.',
+            ],
+            [
+                'Where are my results?',
+                'History stores up to 50 reports per account in this browser for 30 days, subject to size limits. Search, delete or clear them here. Reports may contain spoilers. With matching sources and settings you can open a previous report for free before sending, or run a new check. Incomplete reports are never reused.',
             ],
             [
                 'Choose what to avoid',
@@ -215,11 +235,11 @@ export const englishHelp = {
             ['Start scan is disabled', 'Wait for the card to load and select at least one active filter.'],
             [
                 'How do I run an advanced analysis?',
-                'Select a connection and open Advanced tools. Choose a character at the top, then expand World info to select books or choose Card only. Each character keeps its own selection during this visit. Main screen choices stay unchanged. Use the list to run a built-in analysis or create your own. Expand a template to review, copy or export it. Built-in results show the verdict first and hide spoilers until expanded. Check the request limit before sending. Large sources may use multiple batches. You can retry failed batches in the open report. If excerpts do not match, confirm a separate targeted review of up to eight claims and nearby passages. Extra usage is shown separately. Results do not affect basic ratings. History tags are still available in filter management.',
+                'Select a connection and open Analyses. Choose a character at the top, then expand World info to select books or choose Card only. Each character keeps its own selection during this visit. Main screen choices stay unchanged. Use the list to run a built-in analysis or create your own. Expand a template to review, copy or export it. Built-in results show the verdict first and hide spoilers until expanded. Check the request limit before sending. Large sources may use multiple batches. You can retry failed batches in the open report. If excerpts do not match, confirm a separate targeted review of up to eight claims and nearby passages. Extra usage is shown separately. Results do not affect basic ratings. History tags are still available in filter management.',
             ],
             [
                 'How do I share an analysis?',
-                'Export one or several definitions as JSON. Read the prompt before importing. Names are disambiguated by default. Duplicate instructions and output settings are skipped. Importing never starts a request.',
+                'Click a name to edit, copy or export. With multiple saved analyses, choose Batch export to select several. Read the prompt before importing. Names are disambiguated by default. Duplicate instructions and output settings are skipped. Importing never starts a request.',
             ],
             [
                 'Are regex replacements checked?',

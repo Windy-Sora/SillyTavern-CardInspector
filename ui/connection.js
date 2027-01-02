@@ -44,7 +44,8 @@ export function connection(root, models, config, signal) {
             .then((route) => {
                 if (ticket !== version || signal.aborted) return;
                 if (selected === 'current' || selected === 'auto')
-                    picker.selectedOptions[0].textContent += ' · ' + route.title;
+                    picker.selectedOptions[0].textContent =
+                        route.title + ' · ' + picker.selectedOptions[0].textContent;
                 picker.title = route.title;
             })
             .catch(() => {

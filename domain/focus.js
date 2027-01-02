@@ -107,11 +107,24 @@ const relevant = (u) =>
             timelineSignal(s.fragment.text) ||
             historyClue(s.fragment.text),
     );
-export function reviewQueue(units, done, globalHits = [], rules = []) {
+export function reviewQueue(units, done, globalHits = [], rules = [], batches = null) {
     const history = rules.some(isHistoryRule);
     const covered = new Set(globalHits.filter((h) => isHistoryRule(h.rule)).map((h) => h.ref));
     const pendingRefs = new Set(globalHits.filter((h) => h.state === 'pending').map((h) => h.ref));
     const long = units.reduce((n, u) => n + (u.kind === 'task' ? 0 : size(u)), 0) > 12000;
+    const cross = new Set();
+    const group = batches && new Map(batches.flatMap((b, i) => b.targets.map((u) => [u.id, i])));
+    if (group) {
+        const optional = new Set(globalHits.filter((h) => h.state === 'optional').map((h) => h.ref));
+        for (const u of units) {
+            if (
+                u.links.some((id) => group.get(id) !== group.get(u.id)) ||
+                u.sources.some((s) => optional.has(s.meta.ref)) ||
+                done.get(u.id)?.hits.some((h) => h.state === 'optional')
+            )
+                cross.add(u.id);
+        }
+    }
     const selected = [];
     for (const u of units) {
         const row = done.get(u.id);
@@ -135,7 +148,7 @@ export function reviewQueue(units, done, globalHits = [], rules = []) {
         const task = u.kind === 'task';
         const priority = task
             ? 5
-            : pending || row.type === 'uncertain' || needsBranchReview(u)
+            : pending || row.type === 'uncertain' || needsBranchReview(u) || cross.has(u.id)
               ? 4
               : missedHistory
                 ? 3
@@ -146,7 +159,20 @@ export function reviewQueue(units, done, globalHits = [], rules = []) {
                   : 0;
         if (priority) selected.push({ u, priority });
     }
-    return selected.sort((a, b) => b.priority - a.priority).map((x) => x.u);
+    const ranked = selected.sort((a, b) => b.priority - a.priority).map((x) => x.u);
+    if (!batches) return ranked;
+    // Mix related candidates across batches in the same review call without increasing the review budget.
+
+    const lanes = new Map();
+    for (const u of ranked) {
+        const id = group.get(u.id);
+        if (!lanes.has(id)) lanes.set(id, []);
+        lanes.get(id).push(u);
+    }
+    const mixed = [];
+    for (let i = 0; mixed.length < ranked.length; i++)
+        for (const lane of lanes.values()) if (lane[i]) mixed.push(lane[i]);
+    return mixed;
 }
 
 // A citation repair must include the full target. Never treat a clipped excerpt as coverage.

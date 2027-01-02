@@ -1,8 +1,11 @@
+import { captureSources, reportKeys, canReuseAnalysis } from '../app/report-cache.js';
+import { recordId, duplicateNotice } from './session-history.js';
+
 import { CapacityError, estimateInput } from '../app/capacity.js';
 import { transportNotice, capacityNotice, estimateLabel } from './capacity.js';
 import { usesVerdict, splitVerdict } from '../domain/specialist-templates.js';
 import { el, button, row } from './dom.js';
-import { tr, reportLocale } from './locale.js';
+import { tr, reportLocale, interfaceLocale } from './locale.js';
 import { specialistBudget, prepareSpecialist, singleRequest, localReview } from '../app/specialist.js';
 import { SpecialistError } from '../domain/specialists.js';
 import { RequestError } from '../domain/request-error.js';
@@ -93,6 +96,9 @@ function headline(status, limited) {
 
 export async function reviewSpecialist(context, value, menu) {
     const { root, signal, resolve, selection, reader } = context;
+    const cardLabel =
+        context.catalog?.cards().find((c) => c.id === selection.avatar)?.label ?? selection.avatar;
+    const entryId = recordId();
     const controller = new AbortController();
     const combined = AbortSignal.any([signal, controller.signal]);
     const leave = () => {
@@ -117,8 +123,9 @@ export async function reviewSpecialist(context, value, menu) {
     }
     root.replaceChildren(el('p', tr('正在准备专项材料…')), cancel);
     try {
+        const capture = captureSources(reader);
         const plan = await prepareSpecialist({
-            reader,
+            reader: capture.reader,
             selection,
             value,
             signal: combined,
@@ -127,17 +134,36 @@ export async function reviewSpecialist(context, value, menu) {
         combined.throwIfAborted();
         const route = await resolve();
         combined.throwIfAborted();
+        const lang = plan.spec.options.language === 'auto' ? reportLocale() : plan.spec.options.language;
+        const keys =
+            plan.limited || selection.unavailable
+                ? {}
+                : await reportKeys({
+                      selection,
+                      versions: capture.versions,
+                      mode: 'specialist',
+                      template: plan.spec,
+                      route,
+                      locale: interfaceLocale(),
+                  });
+        const match = (await context.history?.find(keys))?.[lang];
+        combined.throwIfAborted();
         const statusLine = el('p', tr('正在生成专项报告…'));
+        let activity;
         const send = singleRequest(plan, route, (i, n) => {
             statusLine.textContent = tr('正在生成专项报告…') + ' ' + i + ' / ' + n;
+            activity?.update(i, n);
         });
         async function submit() {
             root.replaceChildren(statusLine, cancel);
+            activity = context.task?.start(statusLine, combined);
             try {
                 const result = await send(combined);
                 combined.throwIfAborted();
                 showResult(result);
+                activity?.finish(true);
             } catch (error) {
+                activity?.finish(false);
                 failed(error);
             }
         }
@@ -171,6 +197,21 @@ export async function reviewSpecialist(context, value, menu) {
                     : []),
                 ...(report.text ? [details] : []),
             );
+            context.history?.record(entryId, {
+                model: route.model,
+                key: keys[lang],
+                incomplete: !!selection.unavailable || !canReuseAnalysis(report, plan, hasVerdict),
+                avatar: cardLabel,
+                title: value.name,
+                verdict: root.querySelector('.ci-specialist-verdict')?.textContent ?? tr('专项审查'),
+                details: [
+                    report.partial ? tr('部分报告') : '',
+                    result.tokens != null ? result.tokens + ' Token' : '',
+                    report.text,
+                ]
+                    .filter(Boolean)
+                    .join('\n'),
+            });
             if (plan.batches && result.completed < result.total)
                 root.append(
                     el(
@@ -286,6 +327,7 @@ export async function reviewSpecialist(context, value, menu) {
         const budget = specialistBudget(plan);
         root.replaceChildren(
             el('h3', tr('确认专项分析')),
+            ...(match ? [duplicateNotice(match)] : []),
             showDefinition(value),
             ...(transportNotice(plan) ? [el('p', transportNotice(plan))] : []),
             el('p', estimateLabel(estimateInput(plan.messages))),
@@ -325,7 +367,7 @@ export async function reviewSpecialist(context, value, menu) {
             ),
         );
         if (plan.limited) root.append(el('p', tr('部分辅助关联未能解析，请留意报告范围。'), 'ci-warning'));
-        root.append(row(button(tr('确认发送'), submit, 'ci-primary'), cancel));
+        root.append(row(button(tr(match ? '重新检查' : '确认发送'), submit, 'ci-primary'), cancel));
     } catch (error) {
         failed(error);
     }

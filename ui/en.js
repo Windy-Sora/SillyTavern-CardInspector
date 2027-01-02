@@ -1,5 +1,72 @@
 // Keys are the original UI messages. Keep card text, rule IDs and prompts out of this catalog.
 export const english = {
+    '复用 {hits}/{total} 批 · 预计省去约 {tokens} 个初审输入 Token':
+        'Reused {hits}/{total} batches · ~{tokens} initial input tokens skipped',
+    '在本面板信任此连接，接下来 5 次快速避雷免确认':
+        'Trust this connection for the next 5 quick scans in this panel',
+    首轮预估输入上限: 'Estimated first input limit',
+    '每次最多 2 个请求、25,000 输入字符和 6,144 输出 Token。超出估算需确认，实际费用取决于模型。':
+        'Up to 2 requests, 25,000 input characters and 6,144 output tokens per scan. Estimates above your limit require confirmation. Charges depend on the model.',
+    '快速免确认余 {n} 次 · 首轮 ≤ {limit} Token（估算）':
+        '{n} trusted quick scans left \u00b7 first input \u2264 {limit} estimated tokens',
+    撤销信任: 'Revoke trust',
+    请求进度: 'Request progress',
+    后台运行: 'Run in background',
+    检查中: 'Checking',
+    已取消: 'Cancelled',
+    '报告已生成，点击查看': 'Report ready \u00b7 View',
+    '检查已停止，点击查看': 'Scan stopped \u00b7 View',
+    检查当前角色卡: 'Inspect current character',
+    请先保存角色卡: 'Save the character first',
+    复用本面板中内容和上下文相同的已核实批次:
+        'Reuse verified batches with identical input and context in this panel',
+    '已复用 {n} 批': 'Reused batches \u00b7 {n}',
+
+    '快速首轮可放下全部片段。': 'All passages fit in the first quick request.',
+    '一次提交全部材料，避免抽样遗漏。': 'Send all material in one pass to avoid sampling gaps.',
+    '材料较大，先抽查更省用量。': 'Sampling saves tokens on large inputs.',
+    '含 Ruby 后台任务，适合逐项核对。': 'Review Ruby background tasks individually.',
+    '可分批核查较大的材料。': 'Large inputs can be checked in batches.',
+    超出预算: 'Over limit',
+    '首轮输入估算（Token），不含输出和后续请求。':
+        'Estimated first input tokens only. Output and follow-ups excluded. ',
+    '推荐{mode}，{reason}': 'Suggested mode · {mode}. {reason}',
+    '请减少选材或标签后重试。': 'Try fewer sources or tags.',
+    '材料不完整，暂不推荐检查方式。': 'Incomplete sources. No recommendation available.',
+    '正在本地估算首轮输入…': 'Estimating input locally…',
+    '暂时无法估算，请在发送前确认。': 'Estimate unavailable. Check before sending.',
+    已检查的规则: 'Rules checked',
+    基础检查: 'Scan',
+    专项审查: 'Analyses',
+    检查记录: 'History',
+    恢复自动关联: 'Restore linked books',
+    最近使用: 'Recent',
+    最近导入: 'Newest',
+    搜索角色名或文件名: 'Name or filename',
+    换卡: 'Change',
+    选择角色卡: 'Select a character',
+    排序: 'Sort',
+    没有匹配的角色卡: 'No matching cards',
+    当前角色: 'Current',
+    显示更多: 'Show more',
+    管理雷点: 'Manage filters',
+    相同内容和设置已检查过: 'These sources and settings were checked before',
+    '查看上次报告 · 不消耗 Token': 'View previous report · No tokens used',
+    重新检查: 'Run again',
+    '正在读取记录…': 'Loading history…',
+    '浏览器存储不可用，记录可能仅在当前面板有效。':
+        'Storage unavailable. Reports may only last until this panel closes.',
+    '本浏览器按账号保留最多 50 条报告，30 天后过期。报告可能含剧透。':
+        'Up to 50 reports per account in this browser. They expire after 30 days and may contain spoilers.',
+    '仅作记录 · 不复用': 'History only · Not reusable',
+    没有匹配的记录: 'No matching reports',
+    '删除这条报告及其缓存？': 'Delete this report and its cached result?',
+    '清空全部检查记录和报告缓存？': 'Delete all reports and cached results?',
+    '存储不可用，无法确认已删除浏览器中的记录。': 'Storage unavailable. Deletion could not be verified.',
+    '搜索角色、检查类型或模型': 'Search by character, scan type or model',
+    '还没有检查记录。': 'No reports yet.',
+    清空记录: 'Clear history',
+    部分报告: 'Partial report',
     '仅重查选中批次，可能额外计费。':
         'Only the selected batch will be checked again. Extra charges may apply.',
     '局部复核第 {n} 批': 'Review excerpts in batch {n}',
@@ -56,6 +123,7 @@ export const english = {
     '已核对材料编号和引文，判断由模型提供。':
         'Source IDs and excerpts checked. Interpretations come from the model.',
     内置专项: 'Built-in analyses',
+    批量导出: 'Batch export',
     我的专项: 'My analyses',
     '材料关联不完整，请查看报告': 'Incomplete source links. Check the report.',
     发现相关内容: 'Relevant content found',
@@ -63,8 +131,8 @@ export const english = {
     '有疑点，待核实': 'Unconfirmed clues',
     所选材料中未发现相关内容: 'No relevant content found in selected material',
     '结论格式不完整，请查看报告': 'Unrecognized verdict. Check the report.',
-    '基础检查需选择雷点，高级功能可独立使用。':
-        'Select a filter for a basic scan. Advanced tools work independently.',
+    '基础检查需选择雷点，专项审查可独立使用。':
+        'Select a filter for a basic scan. Analyses run independently.',
     高级功能: 'Advanced tools',
     '专项格式无效或包含不支持的字段。': 'Invalid analysis format or unsupported fields.',
     '专项字段过长或类型错误。': 'Invalid field type or length.',

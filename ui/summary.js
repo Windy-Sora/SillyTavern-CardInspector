@@ -1,8 +1,10 @@
+import { duplicateNotice } from './session-history.js';
+
 import { transportNotice, capacityNotice, estimateLabel } from './capacity.js';
 import { originalRange, originalLine } from '../domain/regex-prose.js';
 import { recoveryButtons } from './recovery-controls.js';
 import { reportCopy } from './report-copy.js';
-import { tr, reportLanguageChoice, setReportLanguage } from './locale.js';
+import { tr, reportLocale, reportLanguageChoice, setReportLanguage } from './locale.js';
 import { insightView } from './insights.js';
 import { helpButton } from './help.js';
 import { levels } from '../domain/rating.js';
@@ -384,7 +386,8 @@ export function summary(
     root.replaceChildren(hero);
     const outside = result.exempt?.filter((h) => h.exception === 'outside').length;
     if (outside) root.append(el('small', outside + t(' 处不在所选范围内，可在「检查范围与用量」查看。')));
-    if (result.insights) root.append(insightView(result.insights, at, copyText));
+    const insights = result.insights ? insightView(result.insights, at, copyText) : null;
+    if (insights) root.append(insights);
     if (result.errors.length)
         root.append(el('p', result.errors.map(copyText.notice).join(' · '), 'ci-warning'));
     if (storageFailed)
@@ -421,8 +424,61 @@ export function summary(
     heading.focus({ preventScroll: true });
     const dialog = root.closest('.ci-main-scroll, dialog');
     if (dialog) dialog.scrollTop = 0;
+    // Cache the readable report, never raw excerpts, host objects or interactive controls.
+    const lines = [scopeNote(result, t) + cost, ...result.errors.map(copyText.notice)];
+    const guide = result.insights;
+    if (guide) {
+        if (guide.notice) lines.push(t(guide.notice));
+        else {
+            lines.push('', t('玩法速览'), guide.overview);
+            for (const item of guide.sections) lines.push(t(item.title), item.text);
+            for (const item of guide.omitted ?? [])
+                lines.push(
+                    t(item.title) +
+                        ' · ' +
+                        t(
+                            {
+                                unsupported: '材料不足',
+                                missing: '模型未返回',
+                                invalid: '正文无效',
+                                uncited: '引用无效',
+                            }[item.reason] ?? '材料不足',
+                        ),
+                );
+            for (const item of guide.impacts) {
+                lines.push(copyText.label(item) + ' · ' + t(item.grade), item.reason);
+                for (const [title, value] of item.fields)
+                    lines.push(t(title) + ' · ' + (value === '无法确定' ? t(value) : value));
+            }
+        }
+    }
+    for (const group of events) {
+        const hit = group[0];
+        lines.push(
+            '',
+            ...tagRows(group, copyText.label).map(
+                ({ state, labels }) => labels.join(t('、')) + ' · ' + t(states[state] ?? state),
+            ),
+            at(hit.fragment) + t(' · 第 {line} 行', { line: originalLine(hit.fragment, hit.start) }),
+        );
+        if (!group.some((h) => ['T166', 'T299'].includes(h.rule.id))) {
+            for (const note of explanationsFor(group, copyText.label))
+                lines.push(copyText.explanation(note.text));
+        }
+    }
+    return { verdict: heading.textContent, details: lines.join('\n') };
 }
-export function consent(root, title, plan, signal, pending, resume = false, preview = null) {
+export function consent(
+    root,
+    title,
+    plan,
+    signal,
+    pending,
+    resume = false,
+    preview = null,
+    matches = {},
+    controls = {},
+) {
     return new Promise((resolve) => {
         const stop = () => resolve(false);
         signal.addEventListener('abort', stop, { once: true });
@@ -444,8 +500,18 @@ export function consent(root, title, plan, signal, pending, resume = false, prev
         );
         language.setAttribute('aria-label', tr('报告语言'));
         const estimate = el('p');
-        const send = button(tr('确认发送'), () => answer(true), 'ci-primary');
+        const send = button(
+            tr('确认发送'),
+            () => {
+                if (!controls.trust || controls.trust.confirm()) answer(true);
+            },
+            'ci-primary',
+        );
+        const previous = el('div');
         function updateEstimate() {
+            const match = matches[reportLocale()];
+            previous.replaceChildren(...(match ? [duplicateNotice(match)] : []));
+            send.textContent = tr(match ? '重新检查' : '确认发送');
             const stats = preview?.();
             estimate.hidden = !stats;
             if (!stats) return;
@@ -495,6 +561,7 @@ export function consent(root, title, plan, signal, pending, resume = false, prev
         }
         root.replaceChildren(
             el('h3', tr('确认 AI 检查')),
+            previous,
             el('p', title),
             ...(pending
                 ? [
@@ -580,6 +647,7 @@ export function consent(root, title, plan, signal, pending, resume = false, prev
             ),
             ...(plan.mode === 'focused' && transportNotice(plan) ? [el('p', transportNotice(plan))] : []),
             estimate,
+            ...[controls.trust?.box, controls.reuse].filter(Boolean),
             row(
                 send,
                 button(tr('取消'), () => answer(false)),

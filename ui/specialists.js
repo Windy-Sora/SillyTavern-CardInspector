@@ -166,14 +166,14 @@ export function openSpecialists(context) {
         return;
     }
     const sources = specialistSources(context);
-    function runButton(value) {
+    function runButton(value, primary) {
         const run = button(
             tr('运行'),
             () => {
                 const selection = sources.selection();
                 if (selection) reviewSpecialist({ ...context, selection }, value, menu);
             },
-            'ci-primary ci-specialist-run',
+            primary ? 'ci-primary ci-specialist-run' : 'ci-specialist-run',
         );
         run.disabled = !sources.selection();
         return run;
@@ -224,21 +224,53 @@ export function openSpecialists(context) {
             );
             return [copy, button(tr('导出'), () => exportSelected([{ value }]))];
         }
-        const templates = el('section', '', 'ci-templates');
-        templates.append(el('h4', tr('内置专项')));
-        for (const { value } of builtins(interfaceLocale())) {
-            const card = el('article', '', 'ci-template');
+        function entry(value, personal, actions) {
+            const card = el('article', '', 'ci-analysis-entry');
             const more = el('details');
-            more.append(el('summary', value.name), showDefinition(value), row(...sharingActions(value)));
-            card.append(more, runButton(value));
-            templates.append(card);
+            const heading = el('summary', value.name);
+            const subtitle = personal && [value.author, value.description].filter(Boolean).join(' · ');
+            if (subtitle) heading.append(el('small', subtitle));
+            more.append(heading, showDefinition(value), row(...actions));
+            const run = runButton(value, personal);
+            run.setAttribute('aria-label', tr('运行') + ' · ' + value.name);
+            card.append(more, run);
+            return card;
         }
-        const batch = button('', () => exportSelected(items.filter((i) => checked.has(i.id))));
+        const templates = el('details', '', 'ci-templates');
+        templates.open = true;
+        templates.append(el('summary', tr('内置专项')));
+        for (const { value } of builtins(interfaceLocale()))
+            templates.append(entry(value, false, sharingActions(value)));
+
+        let selecting = false;
+        const personal = el('section', '', 'ci-personal');
+        const header = el('div', '', 'ci-analysis-head');
+        const title = el('h3', tr('我的专项'));
+        title.append(el('small', String(items.length)));
+        const create = button(
+            tr('＋ 新建专项'),
+            () => edit(root, {}, (draft) => commit(saveItem(items, draft)), menu),
+            'ci-primary',
+        );
+        const load = button(tr('导入专项'), () => file.click());
+        const batch = button('', () => exportSelected(items.filter((i) => checked.has(i.id))), 'ci-primary');
+        const manage = button(tr('批量导出'), () => {
+            selecting = !selecting;
+            checked.clear();
+            manage.textContent = selecting ? tr('取消') : tr('批量导出');
+            toolbar.replaceChildren(...(selecting ? [manage, batch] : normal));
+            draw();
+            manage.focus();
+        });
+        const normal = [create, load, ...(items.length > 1 ? [manage] : [])];
+        const toolbar = el('div', '', 'ci-analysis-tools');
+        toolbar.append(...normal);
+        header.append(title, toolbar);
         function sync() {
             batch.disabled = !checked.size;
             batch.textContent = tr('导出所选') + ' (' + checked.size + ')';
         }
-        const list = el('div');
+        const list = el('div', '', 'ci-analysis-list');
         const input = search(tr('搜索名称、作者或审查要求'), (q) => {
             query = q;
             draw();
@@ -259,20 +291,15 @@ export function openSpecialists(context) {
                     ),
                 );
             for (const { id, value } of matches) {
-                const card = el('article', '', 'ci-finding');
-                const toggle = check(checked.has(id), (v) => {
-                    if (v) checked.add(id);
-                    else checked.delete(id);
-                    sync();
-                });
-                const title = label(value.name, toggle);
-                const run = runButton(value);
-                card.append(
-                    row(title, run),
-                    el('small', [value.author, value.description].filter(Boolean).join(' · ')),
-                );
-                const more = el('details');
-                more.append(el('summary', tr('查看要求与管理')), showDefinition(value));
+                if (selecting) {
+                    const toggle = check(checked.has(id), (v) => {
+                        if (v) checked.add(id);
+                        else checked.delete(id);
+                        sync();
+                    });
+                    list.append(label(value.name, toggle));
+                    continue;
+                }
                 const modify = button(tr('编辑'), () =>
                     edit(root, value, (draft) => commit(saveItem(items, draft, id)), menu),
                 );
@@ -284,31 +311,11 @@ export function openSpecialists(context) {
                         error.textContent = message(e);
                     }
                 });
-                more.append(row(modify, ...sharingActions(value), remove));
-                card.append(more);
-                list.append(card);
+                list.append(entry(value, true, [modify, ...sharingActions(value), remove]));
             }
         }
-        root.replaceChildren(
-            row(el('h3', tr('高级功能')), button(tr('返回主界面'), back)),
-            sources.root,
-            templates,
-            el('h4', tr('我的专项')),
-            el('small', tr('每个专项单独运行。勾选仅用于批量导出。')),
-            row(
-                button(
-                    tr('＋ 新建专项'),
-                    () => edit(root, {}, (draft) => commit(saveItem(items, draft)), menu),
-                    'ci-primary',
-                ),
-                button(tr('导入专项'), () => file.click()),
-                batch,
-            ),
-            file,
-            input,
-            error,
-            list,
-        );
+        personal.append(header, file, ...(items.length >= 5 ? [input] : []), error, list);
+        root.replaceChildren(sources.root, personal, templates);
         draw();
         root.closest('.ci-main-scroll')?.scrollTo(0, 0);
     }

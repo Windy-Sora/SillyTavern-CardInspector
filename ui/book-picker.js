@@ -3,11 +3,21 @@ import { button, el, check, label, search } from './dom.js';
 import { tr } from './locale.js';
 
 // Both screens use the same linked-book defaults and preserve missing selections for a retry.
-export function bookPicker({ data, catalog, saved, options, refresh, change, allowClear = false }) {
+export function bookPicker({
+    data,
+    catalog,
+    saved,
+    options,
+    refresh,
+    change,
+    allowClear = false,
+    onEdit,
+    reset,
+}) {
     const names = catalog ?? [];
     const linked = data.extensions?.world;
     const { wanted, selected: selectedBooks, unavailable } = bookSelection(catalog, linked, saved?.books);
-    const embedded = check(Boolean(data.character_book) && (saved?.embedded ?? true), update);
+    const embedded = check(Boolean(data.character_book) && (saved?.embedded ?? true), () => update(true));
     embedded.disabled = !data.character_book;
     const list = el('div', '', 'ci-books');
 
@@ -15,7 +25,7 @@ export function bookPicker({ data, catalog, saved, options, refresh, change, all
     function state() {
         return { books: [...wanted], embedded: embedded.checked };
     }
-    function update() {
+    function update(manual = false) {
         scope.textContent =
             tr('世界书 · ') +
             [embedded.checked ? tr('内嵌书') : '', ...selectedBooks()].filter(Boolean).join(tr('、'));
@@ -23,6 +33,7 @@ export function bookPicker({ data, catalog, saved, options, refresh, change, all
             scope.textContent = tr('世界书 · 未选择（仅检查角色卡）');
 
         change(state());
+        if (manual) onEdit?.(state());
     }
     function filter(q) {
         list.replaceChildren();
@@ -33,7 +44,7 @@ export function bookPicker({ data, catalog, saved, options, refresh, change, all
                     check(wanted.has(name), (v) => {
                         if (v) wanted.add(name);
                         else wanted.delete(name);
-                        update();
+                        update(true);
                     }),
                 ),
             );
@@ -51,7 +62,7 @@ export function bookPicker({ data, catalog, saved, options, refresh, change, all
                 embedded.checked = false;
                 input.value = '';
                 filter('');
-                update();
+                update(true);
             }),
         );
     if (unavailable) {
@@ -60,6 +71,7 @@ export function bookPicker({ data, catalog, saved, options, refresh, change, all
             button(tr('刷新清单'), refresh),
         );
     }
+    if (reset) booksBox.append(button(tr('恢复自动关联'), reset));
     if (names.length) booksBox.append(input, list);
     else if (!data.character_book) booksBox.append(el('small', tr('暂无世界书')));
 

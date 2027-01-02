@@ -1,22 +1,22 @@
+import { cardPicker } from './card-picker.js';
 import { bookPicker } from './book-picker.js';
-import { el, select, button } from './dom.js';
+import { el, button } from './dom.js';
 import { tr } from './locale.js';
 
-// Draft selections live only for this visit to Advanced tools. Never switch the host chat.
-export function specialistSources({ catalog, reader, selection, signal }) {
+// Keep drafts across tab changes without altering the host chat or saved basic scope.
+export function specialistSources({ catalog, reader, selection, signal, choices, drafts, remember }) {
     const root = el('section', '', 'ci-specialist-sources');
     const cards = catalog.cards();
-    const drafts = new Map([[selection.avatar, selection]]);
-    const picker = select(
-        cards.map((c) => [c.id, c.label]),
-        selection.avatar,
+    if (!drafts.has(selection.avatar) && selection.books) drafts.set(selection.avatar, selection);
+    const picker = cardPicker(
+        cards,
+        cards.find((c) => c.id === selection.avatar),
+        choices,
         refresh,
+        signal,
     );
-    picker.className = 'ci-wide';
-    const title = el('label', tr('角色卡'));
-    title.append(picker);
     const books = el('div');
-    root.append(title, books);
+    root.append(picker.root, books);
     let active = null,
         sequence = 0;
     function ready(value) {
@@ -27,6 +27,7 @@ export function specialistSources({ catalog, reader, selection, signal }) {
         const avatar = picker.value,
             token = ++sequence;
         ready(null);
+        remember({ avatar });
         books.replaceChildren(el('small', tr('读取来源清单…')));
         const [card, list] = await Promise.allSettled([
             Promise.resolve().then(() => reader.card(avatar, signal)),
@@ -38,7 +39,7 @@ export function specialistSources({ catalog, reader, selection, signal }) {
             books.append(el('p', tr('完整卡片读取失败，未扫描'), 'ci-warning'), button(tr('重试'), refresh));
             return;
         }
-        const saved = drafts.get(avatar);
+        const saved = drafts.get(avatar) ?? choices.get(avatar, card.value.extensions?.world);
         const controls = bookPicker({
             data: card.value,
             catalog: list.value,
@@ -48,6 +49,7 @@ export function specialistSources({ catalog, reader, selection, signal }) {
             refresh,
             change: (next) => {
                 drafts.set(avatar, { avatar, ...next });
+                remember(drafts.get(avatar));
             },
         });
         if (controls.unavailable) {
@@ -62,6 +64,13 @@ export function specialistSources({ catalog, reader, selection, signal }) {
     refresh();
     return {
         root,
-        selection: () => (active ? { ...drafts.get(picker.value), books: active.selectedBooks() } : null),
+        selection: () =>
+            active
+                ? {
+                      ...drafts.get(picker.value),
+                      books: active.selectedBooks(),
+                      unavailable: active.unavailable,
+                  }
+                : null,
     };
 }
