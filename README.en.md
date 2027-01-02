@@ -1,6 +1,6 @@
 # SillyTavern CardInspector
 
-[Stable release · v1.0.0](https://github.com/Windy-Sora/SillyTavern-CardInspector/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md)
+[Stable release · v1.1.0](https://github.com/Windy-Sora/SillyTavern-CardInspector/releases/tag/v1.1.0) · [Changelog](CHANGELOG.md)
 
 [简体中文](README.md) · English
 
@@ -16,7 +16,11 @@ https://github.com/Windy-Sora/SillyTavern-CardInspector
 
 Refresh SillyTavern and open **CardInspector** in the extension settings. No build step is required.
 
-Already installed? Update the extension and refresh the page. For a manual install, download `CardInspector-v1.0.0.zip` from the stable release. Extract the folder into `public/scripts/extensions/third-party/`. You should see `SillyTavern-CardInspector/manifest.json` directly inside it. Use one installation method to avoid duplicate entries.
+Already installed? Update the extension and refresh the page. For a manual install, download `CardInspector-v1.1.0.zip` from the stable release. Extract the folder into `public/scripts/extensions/third-party/`. You should see `SillyTavern-CardInspector/manifest.json` directly inside it. Use one installation method to avoid duplicate entries.
+
+## Review your filters
+
+Turn on **Tag and preset guides** below the filters (off by default). Hold or right-click a preset to see its rules on their own. **My filters** shows the combined selection after manual exceptions. Keyboard users can focus a tag and press F2. Guides run locally without a model request.
 
 ## Your first scan
 

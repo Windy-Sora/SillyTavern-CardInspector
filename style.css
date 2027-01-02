@@ -455,13 +455,17 @@ button.ci-return {
     }
 }
 /* Short windows and virtual keyboards get one scroller above the save row. */
-@container (max-height: 460px) {
+@container (max-height: 505px) or ((max-width: 420px) and (max-height: 595px)) {
     .ci-preset-body {
         overflow: auto;
-        display: block;
     }
     .ci-panel .ci-preset-body > * {
-        margin-bottom: 6px;
+        flex: none;
+    }
+    /* Keep settings within reach even when all tags are shown. */
+    .ci-panel .ci-preset-body .ci-picker:not([hidden]) {
+        order: 1;
+        flex: none;
     }
     .ci-panel .ci-picker .ci-taglist,
     .ci-preset-options {

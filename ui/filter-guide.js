@@ -2,7 +2,7 @@ import { compose } from '../domain/compose.js';
 import { activeRules } from '../domain/profiles.js';
 import { axes } from '../domain/dimensions.js';
 import { selectableAllowances } from '../domain/policy.js';
-import { levels, explanations } from '../domain/rating.js';
+import { levels, explanations, isBlocking } from '../domain/rating.js';
 import { tr } from './locale.js';
 import { presetTitle } from './preset-title.js';
 import { ruleGuide } from './tag-guide.js';
@@ -56,7 +56,7 @@ function member(rule, scopes) {
         ...ruleGuide(history ? { ...rule, id: 'briefHistory' } : rule),
         ruleId: rule.id,
         details,
-        block: ['block', 'serious'].includes(rule.severity),
+        block: isBlocking(rule.severity),
     };
 }
 function sample(list) {

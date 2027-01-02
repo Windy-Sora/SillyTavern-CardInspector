@@ -4,6 +4,7 @@ import { displayTag, extraLabels, groupName } from './tag-display.js';
 import { tr } from './locale.js';
 import { tags, matchesTagText, searchTags, shortcuts, setTag, legacyTag } from '../domain/tags.js';
 import { copyChoices } from './playstyles.js';
+import { isBlocking } from '../domain/rating.js';
 import { enabled } from '../domain/policy.js';
 import { catalog } from '../domain/profiles.js';
 import { button, el, row, select, search } from './dom.js';
@@ -65,11 +66,14 @@ export function tagPicker(p, copySlot) {
     );
     presets.setAttribute('aria-label', tr('从快捷方案复制'));
 
-    const extras = [...catalog.filter((r) => !legacyTag(r.id)), ...p.custom].map((r) => ({
-        ...ruleGuide(r),
-        search: extraLabels(r),
-        group: r.category === '自定义' ? tr('自定义') : tr('其他规则'),
-    }));
+    function extraRules() {
+        return [...catalog.filter((r) => !legacyTag(r.id)), ...p.custom].map((r) => ({
+            ...ruleGuide(r),
+            search: extraLabels(r),
+            group: r.category === '自定义' ? tr('自定义') : tr('其他规则'),
+        }));
+    }
+    let extras = extraRules();
     function protectedTag(t) {
         return enabled(p.allowances) && ['T041', 'T042'].includes(t.id);
     }
@@ -77,7 +81,7 @@ export function tagPicker(p, copySlot) {
         const pref = p.preferences[mapped.get(t.id) ?? t.id];
         const current = p.tags?.[t.id];
         if (current && (!protectedTag(t) || names[current])) return names[current] ? current : '';
-        return pref?.enabled || protectedTag(t) ? (pref.severity === 'block' ? 'block' : 'warn') : '';
+        return pref?.enabled || protectedTag(t) ? (isBlocking(pref.severity) ? 'block' : 'warn') : '';
     }
     function choose(t, v) {
         if (protectedTag(t) && !['warn', 'block'].includes(v))
@@ -179,7 +183,10 @@ export function tagPicker(p, copySlot) {
         ),
         list,
     );
-    root.addEventListener('refresh', () => draw());
+    root.addEventListener('refresh', () => {
+        extras = extraRules();
+        draw();
+    });
     draw();
     return root;
 }

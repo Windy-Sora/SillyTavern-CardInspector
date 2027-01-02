@@ -1,6 +1,6 @@
 # SillyTavern CardInspector
 
-[稳定版 v1.0.0](https://github.com/Windy-Sora/SillyTavern-CardInspector/releases/tag/v1.0.0) · [更新日志](CHANGELOG.md)
+[稳定版 v1.1.0](https://github.com/Windy-Sora/SillyTavern-CardInspector/releases/tag/v1.1.0) · [更新日志](CHANGELOG.md)
 
 简体中文 · [English](README.en.md)
 
@@ -16,7 +16,11 @@ https://github.com/Windy-Sora/SillyTavern-CardInspector
 
 在扩展设置中打开 **角色卡避雷 · CardInspector**。插件直接加载 JavaScript 和 CSS，无需构建。
 
-已经安装过的用户直接在扩展管理里更新，刷新页面即可。手动安装请下载稳定版的 `CardInspector-v1.0.0.zip`，将里面的文件夹解压到 `public/scripts/extensions/third-party/`，确认下一层是 `SillyTavern-CardInspector/manifest.json`。两种方式选一种，避免重复加载。
+已经安装过的用户直接在扩展管理里更新，刷新页面即可。手动安装请下载稳定版的 `CardInspector-v1.1.0.zip`，将里面的文件夹解压到 `public/scripts/extensions/third-party/`，确认下一层是 `SillyTavern-CardInspector/manifest.json`。两种方式选一种，避免重复加载。
+
+## 查看筛选标准
+
+在雷点列表下方打开「标签与组合说明」（默认关闭）。长按或右键点组合可以看它单独检查什么，点「我的筛选标准」可以看多选合并和手动豁免后的结果。键盘用户可聚焦标签后按 F2。说明在本地生成，不消耗模型 Token。
 
 ## 第一次检查
 

@@ -15,7 +15,7 @@ import { el, button, row, label, check, select } from './dom.js';
 export function editPreset(root, item, commit, back, exportOne) {
     const p = structuredClone(item.profile);
     const copySlot = el('div');
-    let picker = tagPicker(p, copySlot);
+    const picker = tagPicker(p, copySlot);
     const name = el('input');
     name.placeholder = tr('按钮名称');
     name.maxLength = 80;
@@ -89,21 +89,14 @@ export function editPreset(root, item, commit, back, exportOne) {
         };
         history.append(label(name, box));
     }
-    function bind() {
-        picker.addEventListener('preset', () =>
-            allow
-                .querySelectorAll('input')
-                .forEach((box, i) => (box.checked = p.allowances[Object.keys(allowances)[i]])),
-        );
-    }
-    bind();
+    picker.addEventListener('preset', () =>
+        allow
+            .querySelectorAll('input')
+            .forEach((box, i) => (box.checked = p.allowances[Object.keys(allowances)[i]])),
+    );
     const custom = el('div');
-    function rebuild() {
-        const next = tagPicker(p, copySlot);
-        next.hidden = picker.hidden;
-        picker.replaceWith(next);
-        picker = next;
-        bind();
+    function refreshRules() {
+        picker.dispatchEvent(new Event('refresh'));
         listRules();
     }
     function edit(rule) {
@@ -121,7 +114,7 @@ export function editPreset(root, item, commit, back, exportOne) {
                 return false;
             }
             Object.assign(p, pending);
-            rebuild();
+            refreshRules();
             return true;
         });
     }
@@ -141,7 +134,7 @@ export function editPreset(root, item, commit, back, exportOne) {
                             p.waivers = p.waivers.filter((w) => w.rule !== r.id);
                             waiverCount.textContent = tr('自定义 ') + p.waivers.length + tr(' 条');
                         }
-                        rebuild();
+                        refreshRules();
                     }),
                 ),
             );
@@ -168,7 +161,6 @@ export function editPreset(root, item, commit, back, exportOne) {
             editRanges(root, [{ profile: p }], ([updated]) => {
                 if (updated.profile.ranges) p.ranges = updated.profile.ranges;
                 else delete p.ranges;
-                rebuild();
             }),
         ),
     );

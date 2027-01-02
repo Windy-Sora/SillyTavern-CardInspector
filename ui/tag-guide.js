@@ -30,6 +30,22 @@ function describe(tag) {
 }
 import { guideGestures } from './tag-gestures.js';
 
+// Built-in legacy rules use Chinese search hints. Keep user-authored wording intact.
+const legacyMeaning = new Map(
+    Object.entries({
+        multiple: 'A character has several partners at the same time, including consensual arrangements.',
+        substitute: 'Someone treats a partner as a replacement or takes advantage of their feelings.',
+        coerce: 'A character uses force, threats or confinement to control someone.',
+        agency: 'The story makes choices for the player or removes the option to refuse.',
+        ending: 'The story forces a breakup, separation or other fixed ending.',
+        progression: 'Relationship stages or scores change as events unfold.',
+        parallel:
+            'Look for clues about overlapping romances or love triangles. A clue alone does not prove betrayal.',
+        pressure: 'A character uses blackmail, threats or manipulation to get their way.',
+        bridge: 'Embedded commands can trigger tasks or write to stored data.',
+        script: 'The material contains scripts or dynamic calls. Their presence alone does not establish harm.',
+    }),
+);
 export function ruleGuide(rule) {
     const tag = guideTag(rule.id);
     if (tag) return describe(tag);
@@ -37,7 +53,11 @@ export function ruleGuide(rule) {
         id: rule.id,
         name: ruleLabel(rule),
         extra: true,
-        meaning: rule.definition || rule.hints?.join(tr('、')) || ruleLabel(rule),
+        meaning:
+            (interfaceLocale() === 'en' && legacyMeaning.get(rule.id)) ||
+            rule.definition ||
+            rule.hints?.join(tr('、')) ||
+            ruleLabel(rule),
         boundary: rule.exclusions,
         subject: rule.subject,
         time: rule.time,

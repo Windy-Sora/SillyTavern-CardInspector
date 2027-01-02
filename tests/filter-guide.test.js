@@ -1,3 +1,6 @@
+import { catalog } from '../domain/profiles.js';
+import { ruleGuide } from '../ui/tag-guide.js';
+import { riskLevel } from '../domain/rating.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { filterGuide, exceptionText } from '../ui/filter-guide.js';
@@ -84,6 +87,31 @@ test('built-in summary and exception explanations are bilingual', () => {
         assert.doesNotMatch(view.summary, /\p{Script=Han}/u);
         for (const key of Object.keys(selectableAllowances))
             assert.doesNotMatch(exceptionText(key), /\p{Script=Han}/u);
+    } finally {
+        setLanguage('zh');
+    }
+});
+
+test('legacy severities agree with the actual rating for a confirmed hit', () => {
+    const item = loadLibrary().items.find((i) => i.id === 'partners');
+    for (const severity of ['serious', 'block', 'warn', 'info']) {
+        item.profile.preferences.multiple = { enabled: true, severity };
+        const entry = filterGuide(null, item).members.find((m) => m.id === 'multiple');
+        assert.equal(entry.block, riskLevel({ rule: { severity }, state: 'confirmed' }) === 2);
+    }
+});
+test('English legacy explanations do not leak raw search hints or translate user text', () => {
+    setLanguage('en');
+    try {
+        for (const rule of catalog) {
+            const { meaning } = ruleGuide(rule);
+            assert.ok(meaning);
+            assert.doesNotMatch(meaning, /\p{Script=Han}/u, rule.id);
+        }
+        assert.equal(
+            ruleGuide({ id: 'custom-one', label: '自定义', definition: '保留原文' }).meaning,
+            '保留原文',
+        );
     } finally {
         setLanguage('zh');
     }

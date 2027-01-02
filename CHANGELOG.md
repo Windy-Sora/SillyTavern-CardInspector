@@ -2,6 +2,22 @@
 
 [简体中文说明](README.md) · [English guide](README.en.md)
 
+## [1.1.0](https://github.com/Windy-Sora/SillyTavern-CardInspector/releases/tag/v1.1.0) · 2027-01-02
+
+### 中文
+
+- 检查前可查看 Token 估算和模式建议，设置预算、信任连接，在后台查看进度和完成提醒。
+- 支持检查历史、报告复用、重复检查提醒和深度审查的增量复用。专项审查优先显示自己的方案。
+- 新增可选的标签与组合说明。打开「我的筛选标准」可核对多选结果、严格度、检查范围和豁免。
+- 调整组合编辑页，保存栏独立占位。修复旧方案严重等级显示不一致、保存范围后搜索被清空、部分英文说明显示中文及小屏标签区过窄的问题。
+
+### English
+
+- Preview token estimates and mode suggestions, set a budget, trust a connection and follow background progress.
+- Review history, reuse reports and unchanged deep-review batches, and get a warning before repeating a scan. Personal specialist presets appear first.
+- Enable optional tag and preset guides. My filters explains the combined rules, strictness, scope and exceptions.
+- Reworked the preset editor with a separate save bar. Fixed inconsistent legacy severity labels, lost searches after scope edits, untranslated legacy hints and cramped tag lists on small screens.
+
 ## [1.0.0](https://github.com/Windy-Sora/SillyTavern-CardInspector/releases/tag/v1.0.0) · 2027-01-02
 
 ### 中文

@@ -5,8 +5,11 @@ export const explanations = {
     standard: '待核线索和可选分支提示谨慎核查。',
     strict: '可选分支命中绝对雷也不推荐，待核线索仍提示谨慎核查。',
 };
+export function isBlocking(severity) {
+    return severity === 'serious' || severity === 'block';
+}
 export function riskLevel(hit, strictness = 'standard') {
-    const block = ['block', 'serious'].includes(hit.rule.severity);
+    const block = isBlocking(hit.rule.severity);
     if (hit.state === 'pending') return strictness === 'relaxed' ? 0 : 1;
     if (hit.state === 'optional') {
         if (strictness === 'relaxed') return 0;
