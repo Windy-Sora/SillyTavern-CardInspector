@@ -26,7 +26,7 @@ export function check(value, action) {
     const node = el('input');
     node.type = 'checkbox';
     node.checked = value;
-    node.onchange = () => action(node.checked);
+    node.onchange = () => action?.(node.checked);
     return node;
 }
 export function row(...children) {

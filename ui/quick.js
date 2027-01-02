@@ -1,3 +1,6 @@
+import { guides } from './guide-setting.js';
+import { exceptionText, filterGuide } from './filter-guide.js';
+import { openGuide } from './tag-guide.js';
 import { tr } from './locale.js';
 import { editRanges } from './dimensions.js';
 import { helpButton } from './help.js';
@@ -11,7 +14,8 @@ import { el, button, row, label, check, select } from './dom.js';
 
 export function editPreset(root, item, commit, back, exportOne) {
     const p = structuredClone(item.profile);
-    let picker = tagPicker(p);
+    const copySlot = el('div');
+    let picker = tagPicker(p, copySlot);
     const name = el('input');
     name.placeholder = tr('按钮名称');
     name.maxLength = 80;
@@ -45,6 +49,7 @@ export function editPreset(root, item, commit, back, exportOne) {
                     picker.dispatchEvent(new Event('refresh'));
                 }),
             ),
+            ...(guides.enabled() ? [el('small', exceptionText(key), 'ci-exception-hint')] : []),
         );
     allow.append(
         el(
@@ -94,7 +99,8 @@ export function editPreset(root, item, commit, back, exportOne) {
     bind();
     const custom = el('div');
     function rebuild() {
-        const next = tagPicker(p);
+        const next = tagPicker(p, copySlot);
+        next.hidden = picker.hidden;
         picker.replaceWith(next);
         picker = next;
         bind();
@@ -152,7 +158,7 @@ export function editPreset(root, item, commit, back, exportOne) {
                 item.hidden = !(show && i === j);
                 tools.children[j].setAttribute('aria-expanded', String(!item.hidden));
             });
-            if (show) pane.scrollIntoView({ block: 'nearest' });
+            if (show) options.scrollTop = 0;
         });
         action.setAttribute('aria-expanded', 'false');
         tools.append(action);
@@ -183,20 +189,41 @@ export function editPreset(root, item, commit, back, exportOne) {
             error.textContent = e.message || tr('请检查按钮名称和规则设置。');
         }
     }
-    root.replaceChildren(
-        row(el('strong', tr('编辑雷点组合')), helpButton('risks'), label(tr('放到主界面'), visible)),
-        row(name, description),
-        picker,
-        tools,
-        ...panels,
-        advanced,
-        row(
-            error,
-            button(tr('保存方案'), () => submit(commit), 'ci-primary'),
-            button(tr('导出'), () => submit(exportOne)),
-            button(tr('取消'), back),
-        ),
+    const preview = button(tr('预览组合说明'), () => {
+        const draft = {
+            ...item,
+            description: description.value,
+            profile: { ...p, name: name.value.trim() || tr('草稿') },
+        };
+        openGuide(preview, filterGuide(null, draft));
+    });
+    const editor = el('div', '', 'ci-preset-editor');
+    const fields = el('div', '', 'ci-preset-fields');
+    fields.append(name, copySlot, description, ...(guides.enabled() ? [preview] : []));
+    const heading = row(
+        el('strong', tr('编辑雷点组合')),
+        helpButton('risks'),
+        label(tr('放到主界面'), visible),
     );
-    root.lastElementChild.classList.add('ci-save');
+    const options = el('div', '', 'ci-preset-options');
+    options.append(tools, ...panels, advanced);
+    const settings = button(tr('高级设置'), () => setAdvanced(options.hidden), 'ci-preset-settings');
+    function setAdvanced(open) {
+        settings.setAttribute('aria-expanded', String(open));
+        options.hidden = !open;
+        picker.hidden = open;
+    }
+    setAdvanced(false);
+    const body = el('div', '', 'ci-preset-body');
+    body.append(heading, fields, picker, settings, options);
+    const footer = row(
+        error,
+        button(tr('导出'), () => submit(exportOne)),
+        button(tr('取消'), back),
+        button(tr('保存方案'), () => submit(commit), 'ci-primary'),
+    );
+    footer.classList.add('ci-save');
+    editor.append(body, footer);
+    root.replaceChildren(editor);
     root.closest('.ci-main-scroll, dialog')?.scrollTo(0, 0);
 }

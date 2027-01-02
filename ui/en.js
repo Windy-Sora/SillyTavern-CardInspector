@@ -1,5 +1,56 @@
 // Keys are the original UI messages. Keep card text, rule IDs and prompts out of this catalog.
 export const english = {
+    标签与组合说明: 'Tag and preset guides',
+    我的筛选标准: 'My filters',
+    预览组合说明: 'Preview preset',
+    单独使用此方案时: 'This preset on its own',
+    '点击切换绝对雷，长按、右键或 F2 调整等级。':
+        'Click to toggle. Hold, right-click or press F2 to set severity.',
+    '大家事先知情并同意和玩家交往时，不因多人关系本身报警。瞒着伴侣另找对象仍会查。':
+        'A shared relationship with the player is exempt if everyone agreed in advance. Secret relationships are still checked.',
+    '只接受全女世界这个背景。角色之间是否越界，仍按实际剧情判断。':
+        'Only the all-female setting is exempt. The story still determines whether a boundary was crossed.',
+    '女性朋友之间的亲近不当作多线恋爱。明确写了恋爱关系时不适用。':
+        'Close female friends do not count as multiple partners. Explicit romance is different.',
+    '两位女性彼此相恋，且没有违背对其他人的承诺时，不因这段关系本身报警。':
+        'Two women dating is fine in itself if neither breaks a commitment to someone else.',
+    '各方明确同意的开放关系，在约定范围内可以接受。事后才同意或已撤回同意的情况不算。':
+        'All parties must agree beforehand and stay within the terms. Retroactive or withdrawn consent does not count.',
+    ' 或 ': ' or ',
+    '，同时满足 ': ' and ',
+    '等 {n} 项': ' ({n} checks in total)',
+    '还没选中要检查的雷点。': 'No filters selected yet.',
+    '你想避开{list}。': 'You want to avoid {list}.',
+    '遇到{list}时只提醒你。': 'Warn only for {list}.',
+    '已启用「{list}」。出轨和第三者插足仍会检查。':
+        'Enabled exceptions include {list}. Cheating and third-party interference are still checked.',
+    '部分标签有范围限制或例外，见下方明细。': 'Some checks have limits or exceptions. See details below.',
+    多选如何生效: 'Combining presets',
+    '任一雷点命中都会提示。重复标签取较高等级，严格度按最严格的方案执行。':
+        'Any match counts. Overlapping checks use the higher severity and the strictest selected preset sets the rating policy.',
+    主界面手动调整: 'Manual overrides',
+    '开启 {name}': 'Enabled \u00b7 {name}',
+    '关闭 {name}': 'Disabled \u00b7 {name}',
+    '检查明细 · {count} 项': 'Checks \u00b7 {count}',
+    'NTR（包括玩家被绿）': 'NTR including betrayal of the player',
+    '出轨、脚踏多条船、隐瞒关系、第三者插足':
+        'cheating, two-timing, secret relationships or third-party interference',
+    '各类牛线（含可选和隐藏路线）': 'all NTR routes (including optional and hidden paths)',
+    主角: 'Protagonist',
+    既往: 'Past',
+    '至少 {count} 位不同对象': 'At least {count} distinct partners',
+    需明确写出频繁更换对象: 'Frequent changes of partner must be explicit',
+
+    '悬停预览，长按、右键或 F2 查看说明': 'Hover to preview. Hold, right-click or press F2 for details.',
+    '点击切换绝对雷，悬停预览。长按、右键或 F2 看说明或改为仅提醒。':
+        'Click to toggle a dealbreaker. Hover to preview. Hold, right-click or press F2 for details and warning options.',
+    容易混淆的地方: 'What to watch for',
+    符合的例子: 'Example',
+    不算的例子: 'Counterexample',
+    相关标签: 'Related tags',
+    查看完整说明: 'View details',
+    上一级: 'Back',
+
     '复用 {hits}/{total} 批 · 预计省去约 {tokens} 个初审输入 Token':
         'Reused {hits}/{total} batches · ~{tokens} initial input tokens skipped',
     '在本面板信任此连接，接下来 5 次快速避雷免确认':
@@ -550,7 +601,7 @@ export const english = {
     未设: 'Unset',
     未选: 'Not selected',
     NTR与背叛: 'NTR & betrayal',
-    '没找到标签，可以在下方自定义。': 'No tags found. Add a custom rule below.',
+    '没找到标签，可在高级设置中添加自写规则。': 'No tags found. Add a custom rule in Advanced settings.',
     '尚未选择标签。': 'No tags selected.',
     '点选或取消绝对雷，长按、右键或 F2 查看定义或改为仅提醒。':
         'Click to toggle a dealbreaker. Hold, right-click or press F2 for definitions and warning options.',

@@ -1,4 +1,6 @@
-import { ruleLabel } from './tag-display.js';
+import { guideSwitch, guides } from './guide-setting.js';
+import { filterGuide, exceptionText } from './filter-guide.js';
+import { bindGuide, openGuide } from './tag-guide.js';
 import { tr } from './locale.js';
 import { presetTitle } from './preset-title.js';
 import { editRanges } from './dimensions.js';
@@ -9,37 +11,11 @@ import { compose } from '../domain/compose.js';
 import { resetLayout, place } from '../domain/library.js';
 import { button, el, row, check, label } from './dom.js';
 
-function riskButton(item, toggle) {
+function riskButton(getItem, toggle) {
+    const item = getItem();
     const b = button(presetTitle(item), toggle);
     b.dataset.risk = item.id;
-    const rules = activeRules(item.profile)
-        .filter((r) => !r.positive)
-        .map(ruleLabel);
-    b.title = [item.description, rules.join(tr('、'))].filter(Boolean).join('\n');
-    let timer,
-        held = false;
-    const clear = () => clearTimeout(timer);
-    const explain = () => {
-        clear();
-        alert(b.title || tr('尚未设置雷点'));
-    };
-    b.oncontextmenu = (e) => {
-        e.preventDefault();
-        if (!held) explain();
-    };
-    b.onpointerdown = (e) => {
-        held = false;
-        if (e.button === 0)
-            timer = setTimeout(() => {
-                held = true;
-                explain();
-            }, 550);
-    };
-    b.onpointercancel = b.onpointerleave = b.onpointerup = clear;
-    b.onclick = (e) => {
-        if (!held || e.detail === 0) toggle();
-        held = false;
-    };
+    if (guides.enabled()) bindGuide(b, () => filterGuide(null, getItem()));
     return b;
 }
 
@@ -63,7 +39,9 @@ export function riskBar(get, save, manage, refresh) {
             change({ ...get(), overrides: { ...get().overrides, [key]: v } }),
         );
         checks.set(key, control);
-        prefs.append(label(tr(name), control));
+        const line = label(tr(name), control);
+        const hint = el('small', exceptionText(key), 'ci-exception-hint');
+        prefs.append(line, hint);
     }
     const rangeButton = button(tr('检查范围'), () => {
         const state = get();
@@ -92,6 +70,17 @@ export function riskBar(get, save, manage, refresh) {
     );
     const note = el('small');
     note.setAttribute('role', 'status');
+    const standard = button(tr('我的筛选标准'), () => openGuide(standard, filterGuide(get())), 'ci-standard');
+    const settings = el('div', '', 'ci-guide-settings');
+    settings.append(
+        guideSwitch(() => {
+            const y = grid.scrollTop;
+            render();
+            grid.scrollTop = y;
+            sync(compose(get()).policy);
+        }),
+        standard,
+    );
     function sync(policy) {
         const { selected, overrides, items } = get();
         const names = items.filter((item) => selected.includes(item.id)).map((item) => presetTitle(item));
@@ -124,7 +113,10 @@ export function riskBar(get, save, manage, refresh) {
         const limited = rules.filter((r) => r.ranges).length;
         rangeButton.disabled = !selected.length;
         rangeButton.textContent = limited ? tr('检查范围 · ') + limited + tr(' 项已限定') : tr('检查范围');
-        note.textContent = tr('上下滚动查看更多，长按或右键查看说明');
+        const on = guides.enabled();
+        note.hidden = standard.hidden = !on;
+        for (const hint of prefs.querySelectorAll('.ci-exception-hint')) hint.hidden = !on;
+        note.textContent = on ? tr('悬停预览，长按、右键或 F2 查看说明') : '';
     }
     function change(next, layout = false) {
         try {
@@ -133,6 +125,7 @@ export function riskBar(get, save, manage, refresh) {
             sync(refresh());
         } catch {
             sync(compose(get()).policy);
+            note.hidden = false;
             note.textContent = tr('无法保存，请重试。');
         }
     }
@@ -141,12 +134,15 @@ export function riskBar(get, save, manage, refresh) {
 
         for (const item of get().items.filter((i) => i.visible)) {
             grid.append(
-                riskButton(item, () => {
-                    const state = get(),
-                        ids = new Set(state.selected);
-                    if (!ids.delete(item.id)) ids.add(item.id);
-                    change({ ...state, selected: [...ids] });
-                }),
+                riskButton(
+                    () => get().items.find((i) => i.id === item.id) ?? item,
+                    () => {
+                        const state = get(),
+                            ids = new Set(state.selected);
+                        if (!ids.delete(item.id)) ids.add(item.id);
+                        change({ ...state, selected: [...ids] });
+                    },
+                ),
             );
         }
     }
@@ -161,7 +157,7 @@ export function riskBar(get, save, manage, refresh) {
         row(rangeButton, reset),
     );
     picker.append(heading, grid, note);
-    section.append(picker, tools, prefs);
+    section.append(picker, settings, tools, prefs);
     render();
     sync(compose(get()).policy);
     return section;

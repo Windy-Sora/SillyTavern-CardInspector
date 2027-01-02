@@ -1,4 +1,6 @@
-import { displayTag, extraLabels, groupName, ruleLabel } from './tag-display.js';
+import { guides } from './guide-setting.js';
+import { bindGuide, openGuide, ruleGuide } from './tag-guide.js';
+import { displayTag, extraLabels, groupName } from './tag-display.js';
 import { tr } from './locale.js';
 import { tags, matchesTagText, searchTags, shortcuts, setTag, legacyTag } from '../domain/tags.js';
 import { copyChoices } from './playstyles.js';
@@ -17,7 +19,7 @@ const common = new Set(
 const symbols = { block: '✓ ', warn: '! ' };
 const mapped = new Map(catalog.map((r) => [legacyTag(r.id), r.id]).filter(([key]) => key));
 
-export function tagPicker(p) {
+export function tagPicker(p, copySlot) {
     const names = { block: tr('绝对雷'), warn: tr('仅提醒') };
     const root = el('div', '', 'ci-picker'),
         list = el('div', '', 'ci-taglist'),
@@ -64,12 +66,9 @@ export function tagPicker(p) {
     presets.setAttribute('aria-label', tr('从快捷方案复制'));
 
     const extras = [...catalog.filter((r) => !legacyTag(r.id)), ...p.custom].map((r) => ({
-        id: r.id,
-        name: ruleLabel(r),
+        ...ruleGuide(r),
         search: extraLabels(r),
         group: r.category === '自定义' ? tr('自定义') : tr('其他规则'),
-        meaning: r.definition || ruleLabel(r),
-        extra: true,
     }));
     function protectedTag(t) {
         return enabled(p.allowances) && ['T041', 'T042'].includes(t.id);
@@ -81,7 +80,8 @@ export function tagPicker(p) {
         return pref?.enabled || protectedTag(t) ? (pref.severity === 'block' ? 'block' : 'warn') : '';
     }
     function choose(t, v) {
-        if (protectedTag(t) && !['warn', 'block'].includes(v)) return details(t);
+        if (protectedTag(t) && !['warn', 'block'].includes(v))
+            return openGuide(list.querySelector('[data-tag="' + t.id + '"]'), t, controls);
         if (t.extra) {
             const pref = p.preferences[t.id];
             pref.enabled = !!v;
@@ -89,16 +89,8 @@ export function tagPicker(p) {
         } else setTag(p, t.id, v);
         draw(false, t.id);
     }
-    function details(t) {
-        const box = el('dialog', '', 'ci-panel ci-choice');
-        box.append(
-            row(
-                el('strong', t.name),
-                button(tr('关闭'), () => box.close()),
-            ),
-            el('p', t.meaning),
-        );
-        if (t.boundary) box.append(el('small', t.boundary));
+    function controls(t, close) {
+        const box = el('div');
         if (protectedTag(t)) box.append(el('p', tr('已开启关系豁免，仍须检查出轨和第三者插足。')));
         const opts = protectedTag(t) ? ['block', 'warn'] : ['block', 'warn', ''];
         const actions = row();
@@ -106,7 +98,7 @@ export function tagPicker(p) {
             const b = button(
                 names[v] ?? tr('不检查'),
                 () => {
-                    box.close();
+                    close();
                     choose(t, v);
                 },
                 'ci-chip',
@@ -117,17 +109,7 @@ export function tagPicker(p) {
         }
         actions.append(...opts.map(option));
         box.append(actions);
-        if (!t.extra) {
-            const more = el('details');
-            more.append(el('summary', tr('标签资料')));
-            more.append(el('small', [t.id, t.alternate].filter((x) => x && x !== t.name).join(' · ')));
-            if (t.aliases) more.append(el('p', t.aliases));
-            if (t.refs) more.append(el('p', 'VNDB ' + t.refs + tr('（~ 为近似）')));
-            box.append(more);
-        }
-        box.onclose = () => box.remove();
-        root.append(box);
-        box.showModal();
+        return box;
     }
     function chip(t) {
         const v = value(t);
@@ -143,34 +125,7 @@ export function tagPicker(p) {
         b.setAttribute('aria-label', tr('标签 ') + t.name);
         b.setAttribute('aria-pressed', String(!!v));
         b.setAttribute('aria-description', names[v] ?? tr('未设'));
-        b.title = (names[v] ?? tr('未选')) + ' · ' + t.meaning;
-        let timer, origin;
-        function clear() {
-            clearTimeout(timer);
-        }
-        function open() {
-            clear();
-            if (!root.querySelector('dialog[open]')) details(t);
-        }
-        b.oncontextmenu = (e) => {
-            e.preventDefault();
-            open();
-        };
-        b.onkeydown = (e) => {
-            if (e.key === '?' || e.key === 'F2') {
-                e.preventDefault();
-                open();
-            }
-        };
-        b.onpointerdown = (e) => {
-            if (e.button !== 0) return;
-            origin = e;
-            timer = setTimeout(open, 520);
-        };
-        b.onpointermove = (e) => {
-            if (origin && Math.hypot(e.clientX - origin.clientX, e.clientY - origin.clientY) > 9) clear();
-        };
-        b.onpointerup = b.onpointercancel = b.onpointerleave = clear;
+        bindGuide(b, () => t, controls);
         return b;
     }
     const favorites = tags
@@ -206,15 +161,22 @@ export function tagPicker(p) {
             groups.get(t.group).append(chip(t));
         }
         if (!shown.length)
-            list.append(el('p', term ? tr('没找到标签，可以在下方自定义。') : tr('尚未选择标签。')));
+            list.append(
+                el('p', term ? tr('没找到标签，可在高级设置中添加自写规则。') : tr('尚未选择标签。')),
+            );
         list.scrollTop = y;
         if (focus) list.querySelector('[data-tag="' + focus + '"]')?.focus({ preventScroll: true });
     }
+    copySlot.replaceChildren(presets);
     root.append(
-        row(presets, count),
-        query,
+        row(query, count),
         row(...tabs, sections),
-        el('small', tr('点选或取消绝对雷，长按、右键或 F2 查看定义或改为仅提醒。')),
+        el(
+            'small',
+            guides.enabled()
+                ? tr('点击切换绝对雷，悬停预览。长按、右键或 F2 看说明或改为仅提醒。')
+                : tr('点击切换绝对雷，长按、右键或 F2 调整等级。'),
+        ),
         list,
     );
     root.addEventListener('refresh', () => draw());

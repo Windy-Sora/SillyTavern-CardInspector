@@ -260,11 +260,12 @@ button.ci-return {
     font-weight: 650;
 }
 .ci-panel .ci-picker input[type='search'] {
-    width: 100%;
+    flex: 1;
     box-sizing: border-box;
-    padding: 11px 13px;
+    padding: 7px 10px;
 }
 .ci-panel .ci-picker .ci-row {
+    margin: 0;
     gap: 5px;
 }
 .ci-panel .ci-picker .ci-row button {
@@ -277,11 +278,13 @@ button.ci-return {
     font-size: 14px;
 }
 .ci-panel .ci-picker .ci-row:first-child small {
+    flex: none;
     text-align: right;
 }
 .ci-panel .ci-taglist {
-    margin-top: 8px;
-    max-height: clamp(158px, calc(90dvh - 565px), 380px);
+    flex: 1;
+    min-height: 0;
+    scrollbar-width: thin;
     overflow: auto;
     overscroll-behavior: contain;
     padding: 0 4px 12px 0;
@@ -330,13 +333,83 @@ button.ci-return {
 .ci-panel .ci-save small {
     flex-basis: 100%;
 }
+.ci-main-scroll:has(> div > .ci-preset-editor) {
+    overflow: hidden;
+}
+.ci-main-scroll > div:has(> .ci-preset-editor),
+.ci-preset-editor {
+    height: 100%;
+}
+.ci-preset-editor {
+    display: flex;
+    flex-direction: column;
+    container-type: size;
+}
+.ci-preset-body,
+.ci-preset-editor .ci-picker:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 8px;
+}
+.ci-panel .ci-preset-body > .ci-row {
+    margin: 0;
+}
+.ci-panel .ci-preset-body > .ci-row label {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+.ci-preset-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+}
+.ci-preset-fields > :nth-child(3):last-child {
+    grid-column: 1/-1;
+}
+.ci-panel .ci-preset-fields :is(input, select, button) {
+    box-sizing: border-box;
+    width: 100%;
+    font-size: 14px;
+    padding: 6px 8px;
+}
+.ci-panel .ci-picker > small {
+    line-height: 1.4;
+}
+.ci-panel button.ci-preset-settings {
+    text-align: left;
+    border: none;
+    border-radius: 0;
+    border-top: 1px solid var(--ci-line);
+    background: none;
+    padding: 7px 0;
+    font-weight: 600;
+}
+.ci-preset-settings::before {
+    content: '▸';
+    margin-inline-end: 7px;
+}
+.ci-preset-settings[aria-expanded='true']::before {
+    content: '▾';
+}
+.ci-preset-options {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+.ci-panel .ci-save button:first-of-type {
+    margin-right: auto;
+}
+.ci-panel .ci-save small:not(:empty) {
+    flex-basis: 100%;
+}
 .ci-panel .ci-save {
-    position: sticky;
-    bottom: 0;
-    background: color-mix(in srgb, var(--SmartThemeBlurTintColor, #202124) 92%, #777);
-    backdrop-filter: blur(16px);
+    flex: none;
+    gap: 6px;
+    margin: 0;
     padding-top: 8px;
-    margin-bottom: 0;
     border-top: 1px solid var(--ci-line);
 }
 .ci-panel .ci-tools {
@@ -353,18 +426,231 @@ button.ci-return {
     background: #b3d9ff;
     color: #102f4c;
 }
-.ci-panel .ci-picker ~ div[hidden] {
+.ci-preset-editor [hidden] {
     display: none;
 }
-.ci-panel .ci-picker ~ div textarea {
+.ci-preset-options textarea {
     box-sizing: border-box;
     margin: 5px 0;
 }
 .ci-panel .ci-save .ci-primary {
-    flex: 1;
+    padding-inline: clamp(12px, 5vw, 32px);
+}
+@container (max-width: 420px) {
+    .ci-panel .ci-preset-editor button,
+    .ci-panel .ci-preset-editor select {
+        font-size: 13px;
+        padding-inline: 7px;
+    }
+    .ci-panel .ci-preset-editor strong {
+        font-size: 16px;
+        min-width: 0;
+    }
+    .ci-panel .ci-preset-body > .ci-row label {
+        font-size: 13px;
+    }
+    .ci-panel .ci-tools {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+}
+/* Short windows and virtual keyboards get one scroller above the save row. */
+@container (max-height: 460px) {
+    .ci-preset-body {
+        overflow: auto;
+        display: block;
+    }
+    .ci-panel .ci-preset-body > * {
+        margin-bottom: 6px;
+    }
+    .ci-panel .ci-picker .ci-taglist,
+    .ci-preset-options {
+        overflow: visible;
+        flex: none;
+    }
+    .ci-panel button.ci-preset-settings {
+        width: 100%;
+    }
 }
 dialog.ci-choice {
     width: min(430px, 92vw);
+}
+.ci-panel .ci-guide-settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin: 3px 0 6px;
+}
+.ci-panel button.ci-guide-toggle,
+.ci-panel button.ci-standard {
+    min-height: 34px;
+    font-size: 13px;
+    padding: 4px 8px;
+}
+.ci-panel button.ci-guide-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: none;
+    border: 0;
+    padding-inline-start: 0;
+}
+.ci-guide-toggle span {
+    display: inline-block;
+    width: 30px;
+    height: 18px;
+    border-radius: 12px;
+    background: #7779;
+    box-shadow: inset 0 0 0 1px var(--ci-line);
+}
+.ci-guide-toggle span::before {
+    content: '';
+    display: block;
+    margin: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: white;
+}
+.ci-guide-toggle[aria-checked='true'] span {
+    background: #add4ff;
+}
+.ci-guide-toggle[aria-checked='true'] span::before {
+    background: #102c29;
+    transform: translateX(12px);
+}
+.ci-panel .ci-standard[hidden],
+.ci-panel .ci-exception-hint[hidden],
+.ci-panel .ci-risk-picker > small[hidden] {
+    display: none;
+}
+.ci-panel .ci-exception-hint {
+    display: block;
+    padding: 0 6px 9px 32px;
+    opacity: 0.85;
+    line-height: 1.5;
+}
+.ci-panel .ci-guide-summary {
+    padding: 12px 14px;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    border-radius: 10px;
+    line-height: 1.65;
+}
+.ci-guide .ci-guide-member .ci-guide-level {
+    font-size: 13px;
+    opacity: 0.8;
+}
+.ci-panel :is([data-risk], [data-tag]) {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+.ci-panel .ci-guide-preview {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    width: min(330px, calc(100vw - 16px));
+    max-height: min(340px, 60dvh);
+    margin: 0;
+    padding: 14px;
+    color: var(--SmartThemeBodyColor, #eee);
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor, #202124) 94%, #777);
+    border: 1px solid var(--ci-line);
+    border-radius: 12px;
+    box-shadow: 0 8px 28px #0005;
+    backdrop-filter: blur(20px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.55;
+}
+.ci-panel .ci-guide-preview:popover-open {
+    display: grid;
+    gap: 7px;
+}
+.ci-panel .ci-guide-preview button {
+    justify-self: start;
+    padding: 5px 9px;
+    font-size: 13px;
+}
+.ci-panel .ci-guide-preview :is(div, small) {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+dialog.ci-guide {
+    box-sizing: border-box;
+    width: min(460px, 94vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    max-height: 86dvh;
+    line-height: 1.55;
+}
+.ci-panel .ci-guide-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.ci-panel .ci-guide-head strong {
+    min-width: 0;
+}
+.ci-panel .ci-guide-head button {
+    flex: none;
+    min-height: 36px;
+}
+.ci-guide .ci-guide-body {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.ci-guide .ci-guide-body b {
+    display: block;
+    font-size: 14px;
+}
+.ci-guide .ci-guide-field {
+    border-inline-start: 3px solid var(--ci-line);
+    padding-inline-start: 12px;
+}
+.ci-guide .ci-guide-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.ci-guide .ci-guide-links button {
+    font-size: 14px;
+    line-height: 1.4;
+    min-height: 36px;
+    border-radius: 18px;
+    white-space: normal;
+}
+.ci-guide button.ci-guide-member {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    text-align: start;
+    white-space: normal;
+    gap: 3px 10px;
+    padding: 10px 12px;
+}
+.ci-guide .ci-guide-member span {
+    font-size: 14px;
+    grid-column: 1;
+    opacity: 0.84;
+}
+.ci-guide .ci-guide-member::after {
+    content: '›';
+    align-self: center;
+    grid-area: 1/2/3/3;
+    font-size: 20px;
+}
+.ci-guide .ci-guide-body details {
+    margin: 0;
+    font-size: 14px;
 }
 .ci-panel .ci-choice small {
     display: block;

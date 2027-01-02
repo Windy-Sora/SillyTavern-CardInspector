@@ -102,9 +102,38 @@ export const englishHelp = {
         ],
     },
     risks: {
-        title: 'How do filters and strictness work?',
-        aliases: 'dealbreaker tag search preset strictness selection',
+        title: 'Tag and preset guides, my filters and strictness',
+        aliases:
+            'tag guide preset guide filter summary exceptions preview related tags F2 long press right click dealbreaker tag search preset strictness selection',
         steps: [
+            [
+                'Where is the switch?',
+                'Turn on Tag and preset guides below the filters on the Scan tab. It starts off and this browser remembers your choice. You can still hold, right-click or press F2 in the preset editor to set severity when guides are off.',
+            ],
+            [
+                'Read a preset',
+                'Hold a preset to see its standalone settings. Choose a check to read its definition. Preview a draft in the preset editor before saving it.',
+            ],
+            [
+                'What am I checking?',
+                'My filters shows the combined dealbreakers, warnings, strictness and exceptions. Any match counts. Manual overrides take precedence until you restore preset settings. Unselected tags do not imply acceptance.',
+            ],
+            [
+                'Do exceptions allow cheating?',
+                'A player-centered harem requires prior agreement. An all-female setting only exempts the setting itself. Cheating and third-party interference are still checked. Expand Preferences & exceptions for details. Each custom exception applies only to its linked check.',
+            ],
+            [
+                'Look up a tag',
+                'Hover and choose View details, right-click, or focus a button and press F2. On mobile, hold for half a second. Tap to toggle and swipe to scroll.',
+            ],
+            [
+                'Compare similar tags',
+                'Open a filter and choose a tag. Follow related tags to compare them, then use Back to retrace your steps. Expand Tag details for aliases and IDs.',
+            ],
+            [
+                'Does browsing change my filters?',
+                'The main panel is read-only when browsing definitions. Edit a preset to change how a tag is handled, then save. Looking up tags never calls the model.',
+            ],
             [
                 'Select anything you want to avoid',
                 'Any selected risk can trigger a warning. Search by English or Chinese name, alias, tag ID or VNDB reference. Hold a tag, right-click or press F2 to see its definition.',
@@ -160,7 +189,7 @@ export const englishHelp = {
             ],
             [
                 'Add a rule',
-                'Go to Customize filters, create or edit a preset, then open Custom rules and Add custom rule. Enter keywords or criteria, or both.',
+                'Go to Customize filters, create or edit a preset, then open Advanced settings → Custom rules → Add custom rule. Enter keywords or criteria, or both.',
             ],
             [
                 'Save both changes',
