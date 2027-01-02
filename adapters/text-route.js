@@ -1,4 +1,4 @@
-import { RequestError } from '../domain/request-error.js';
+import { RequestError, checkRefusal } from '../domain/request-error.js';
 // Use the host's isolated text completion service. Do not call generate(), inject chat history or run tools.
 export async function textRoute(
     ctx,
@@ -42,6 +42,8 @@ export async function textRoute(
                 false,
                 signal,
             );
+            if (reply?.error || reply?.quota_error) throw RequestError.provider(reply);
+            checkRefusal(reply);
             const first = reply?.choices?.[0];
             const content =
                 first?.text ?? first?.message?.content ?? reply?.results?.[0]?.text ?? reply?.response;
@@ -51,8 +53,7 @@ export async function textRoute(
                 choices: [
                     {
                         message: { content },
-                        finish_reason:
-                            first?.finish_reason ?? (reply.done_reason === 'length' ? 'length' : 'stop'),
+                        finish_reason: first?.finish_reason ?? reply.done_reason ?? 'stop',
                     },
                 ],
                 usage: reply.usage,

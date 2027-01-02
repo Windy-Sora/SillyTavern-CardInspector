@@ -1,3 +1,4 @@
+import { recoveryButtons } from './recovery-controls.js';
 import { interfaceLocale, languageChoice, setLanguage, tr } from './locale.js';
 import { helpButton } from './help.js';
 import { bookSelection } from '../domain/book-selection.js';
@@ -15,7 +16,7 @@ import { button, el, row, select, check, label, search } from './dom.js';
 
 const showMoreTools = false;
 
-export function openPanel({ reader, settings, models, revisionReader, download, importer }) {
+export function openPanel({ sessions, reader, settings, models, revisionReader, download, importer }) {
     const dialog = el('dialog', '', 'ci-panel ci-main');
     const body = el('div', '', 'ci-main-scroll');
     const header = el('header');
@@ -23,7 +24,9 @@ export function openPanel({ reader, settings, models, revisionReader, download, 
     let state, selected, job;
     const inspect = inspection();
     const cache = checkpoints();
-    const config = { choice: null, model: defaults.model };
+    const pending = sessions?.info();
+    selected = pending?.selection;
+    const config = { choice: null, model: defaults.model, mode: pending ? 'focused' : 'avoid' };
     const resolve = () => models.resolve(config.choice, config.model);
     const close = () => dialog.close();
     body.append(header, content);
@@ -95,6 +98,7 @@ export function openPanel({ reader, settings, models, revisionReader, download, 
 
             revision: { revisionReader, download, importer },
             ai: {
+                sessions,
                 current: () => compose(state),
                 inspect,
                 cache,
@@ -232,7 +236,48 @@ function choose({ root, reader, previous, signal, remember, back, revision, ai }
             extra.hidden = !current.rules.length;
             return current.policy;
         });
-        options.append(bar, count, modes, hint, connectionBox, start);
+        options.append(bar, count, modes, hint, connectionBox);
+        const pending = ai.sessions?.info();
+        if (ai.sessions?.storageFailed?.())
+            options.append(
+                el('p', tr('浏览器存储异常，断点可能未保存或清除。请先保留此页面。'), 'ci-warning'),
+            );
+        if (pending) {
+            const notice = el('div', '', 'ci-finding');
+            notice.append(
+                el(
+                    'p',
+                    tr('深度审查断点 · ') +
+                        pending.selection.avatar +
+                        ' · ' +
+                        pending.verified +
+                        '/' +
+                        pending.total +
+                        tr(' 项已核实'),
+                ),
+                row(
+                    ...recoveryButtons(pending, (stage) => session().run('focused', true, stage), tr),
+                    button(tr('清除断点'), async () => {
+                        await ai.sessions.discard();
+                        if (ai.sessions.storageFailed?.())
+                            options.append(
+                                el(
+                                    'p',
+                                    tr('浏览器存储异常，断点可能未保存或清除。请先保留此页面。'),
+                                    'ci-warning',
+                                ),
+                            );
+                        notice.remove();
+                        start.textContent = tr('开始检查');
+                    }),
+                ),
+            );
+            if (!ai.sessions.storageFailed?.())
+                notice.append(el('small', tr('断点保存在此浏览器，7 天内可继续。')));
+            options.append(notice);
+            start.textContent = tr('开始新检查');
+        }
+        options.append(start);
         if (showMoreTools) options.append(advanced);
         connection(connectionBox, ai.models, ai.config, signal);
         const session = () =>

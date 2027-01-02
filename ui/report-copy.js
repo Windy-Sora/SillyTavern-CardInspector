@@ -4,6 +4,47 @@ import { localizedLabel } from './tag-display.js';
 
 // Bind a report once. Late evidence expansion uses the language chosen before submission.
 const english = {
+    '浏览器存储异常，断点可能未保存或清除。请先保留此页面。':
+        'Browser storage failed. Progress may not have been saved or cleared. Keep this page open.',
+    '断点保存在此浏览器，7 天内可继续。': 'Saved in this browser for up to 7 days.',
+    '断点无效，请清除后重新检查。': 'Invalid checkpoint. Discard it and start again.',
+    '其他页面正在检查或已更新断点，请刷新后重试。':
+        'Another tab is reviewing or updated this checkpoint. Reload and try again.',
+    '仅复核剩余疑点 · ': 'Review pending items only · ',
+    单独生成玩法解析: 'Generate guide only',
+    '没有可恢复的玩法解析。': 'No guide to resume.',
+    '没有需要恢复的疑点复核。': 'No pending items to review.',
+    '疑点复核已完成，可单独生成玩法解析。': 'Review complete. You can generate the guide separately.',
+    '本次复用已核实条目 ': 'Verified items reused: ',
+    ' · 此前请求 ': ' · Previous requests: ',
+    继续深度审查: 'Resume deep review',
+    '已有深度审查正在运行。': 'A deep review is already running.',
+    '无法核对已保存的材料，未发起请求。': 'Could not verify saved sources. No request sent.',
+    '角色卡、世界书或后台配置已变化，请重新检查。':
+        'Card, lorebook or background settings changed. Start a new scan.',
+    '选材或检查规则已变化，请恢复原设置或重新检查。':
+        'Sources or rules changed. Restore your selection or start a new scan.',
+    '连接、模型或报告语言已变化，请恢复原设置或重新检查。':
+        'Connection, model or report language changed. Restore your settings or start a new scan.',
+
+    '其中重试 ': 'Retries: ',
+    接口或模型不存在: 'Endpoint or model not found',
+    网关响应异常: 'Bad gateway',
+    模型服务暂时不可用: 'Model service temporarily unavailable',
+    网关响应超时: 'Gateway timeout',
+    '接口额度不足。': 'Insufficient API credit.',
+    '模型接口拒绝了请求，请检查密钥、模型和额度。':
+        'Provider rejected the request. Check the key, model and credit.',
+    '接口返回的内容不是有效 JSON。': 'The API returned invalid JSON.',
+    '模型请求失败，请检查网络和接口连接。': 'Check your network and connection settings.',
+    '模型请求超时。': 'The model request timed out.',
+    '连续两次未获得有效证据，已停止补查。':
+        'Two consecutive attempts produced no verified evidence. Further checks stopped.',
+    '初审未返回可用回执，已停止逐项补查。':
+        'Initial review returned no usable receipt. Item-by-item follow-ups stopped.',
+    '预算不足，检查未完成': 'Scan budget exhausted. Review incomplete.',
+    '文本补全未返回有效内容。': 'Text completion returned no usable content.',
+
     脚本标记: 'Script marker',
     外部地址: 'External URL',
     网络调用: 'Network request',
@@ -303,6 +344,7 @@ export function reportCopy(locale = reportLocale()) {
     // Translate only first-party diagnostics, never the user's evidence or custom titles.
     function notice(source) {
         if (locale !== 'en' || !source) return source;
+        if (Object.hasOwn(english, source)) return t(source);
         if (source.includes(' · ')) return source.split(' · ').map(notice).join(' · ');
         if (source.endsWith('。未发起请求。'))
             return notice(source.slice(0, -'。未发起请求。'.length)) + ' No request sent.';

@@ -41,6 +41,12 @@ In a deep review, start with **Gameplay overview**. Expand **Card analysis** for
 
 The filter for past intimacy with someone of the opposite sex covers partner-like physical intimacy with someone other than the player. Ordinary affection between friends or family falls outside its scope. Cheating and third-party interference have separate rules.
 
+## Resuming a deep review
+
+Pause waits for the current request. After a reload or restart, reopen the extension in the same browser at the same address and with the same account. Select **Resume deep review** and confirm the budget. You can also retry pending items or generate the guide separately. Keep the sources, rules, connection, model and report language unchanged.
+
+The browser keeps progress, findings and notes for the latest deep review in IndexedDB for up to seven days. Finishing, discarding or starting another deep review clears the checkpoint. If storage is unavailable, progress lasts only until the page closes. Requests interrupted before a receipt arrives may be billed again.
+
 ## Connections, privacy and cost
 
 - AI scans send selected card and lorebook text, rules and source references through SillyTavern to your chosen provider. This may include disabled entries and sensitive material. Only submit content you have permission to share. Scans do not require chat history.

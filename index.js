@@ -1,3 +1,5 @@
+import { checkpointStore } from './adapters/checkpoint-store.js';
+import { deepSessions } from './app/deep-session.js';
 import { tr } from './ui/locale.js';
 import { modelHost } from './adapters/model.js';
 import { host } from './adapters/host.js';
@@ -12,10 +14,27 @@ if (mount && !document.getElementById('card-inspector-open')) {
     entry.type = 'button';
     entry.className = 'menu_button menu_button_icon';
     entry.textContent = tr('角色卡避雷 · CardInspector');
-    entry.onclick = () => {
+    let sessions;
+    entry.onclick = async () => {
         const context = () => SillyTavern.getContext();
+        entry.disabled = true;
+        try {
+            if (!sessions) {
+                let store;
+                try {
+                    store = checkpointStore(context().accountStorage);
+                } catch {
+                    store = null;
+                }
+                sessions = deepSessions(store);
+            }
+            await sessions.ready;
+        } finally {
+            entry.disabled = false;
+        }
         openPanel({
             ...host(context),
+            sessions,
             models: modelHost(context),
             download,
             importer: importHost(context),

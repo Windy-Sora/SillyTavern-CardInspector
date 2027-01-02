@@ -1,5 +1,36 @@
 // Keys are the original UI messages. Keep card text, rule IDs and prompts out of this catalog.
 export const english = {
+    '浏览器存储异常，断点可能未保存或清除。请先保留此页面。':
+        'Browser storage failed. Progress may not have been saved or cleared. Keep this page open.',
+    '断点保存在此浏览器，7 天内可继续。': 'Saved in this browser for up to 7 days.',
+    '断点无效，请清除后重新检查。': 'Invalid checkpoint. Discard it and start again.',
+    '其他页面正在检查或已更新断点，请刷新后重试。':
+        'Another tab is reviewing or updated this checkpoint. Reload and try again.',
+    '仅复核剩余疑点 · ': 'Review pending items only · ',
+    单独生成玩法解析: 'Generate guide only',
+    '只发送剩余疑点和相关上下文，跳过条目补查和玩法解析。':
+        'Send pending items and context only. Skip gap filling and guide generation.',
+    '根据已核实的笔记和审查结果生成解析，保留原判定。':
+        'Use saved notes and findings to generate a guide. The verdict stays unchanged.',
+    '最多请求 ': 'Maximum requests: ',
+    ' 次，输入上限 ': ' · Input limit: ',
+    '本次不自动重试。上次未收到回执的请求可能重复计费。':
+        'No automatic retries. Requests without a previous receipt may be billed again.',
+    取消并清除断点: 'Cancel and discard progress',
+    '深度审查断点 · ': 'Deep review · ',
+    ' 项已核实': ' verified',
+    继续深度审查: 'Resume deep review',
+    清除断点: 'Discard progress',
+    开始新检查: 'Start new scan',
+    暂停: 'Pause',
+    '正在暂停，等待当前请求结束…': 'Pausing after the current request…',
+    '正在核对已保存的材料…': 'Checking saved sources…',
+    '复用已核实条目 ': 'Reusing verified items: ',
+    ' · 此前请求 ': ' · Previous requests: ',
+    '。以下是本次续查的新预算。未收到回执的请求可能再次计费。':
+        '. The limits below apply to this attempt. Requests without a receipt may be billed again.',
+    '确认新深度审查将替换当前断点。': 'Confirming a new deep review replaces your previous progress.',
+
     'CardInspector  /  角色卡避雷': 'CardInspector',
     关闭: 'Close',
     '方案损坏或版本过新，已停止加载以免覆盖。':
@@ -8,6 +39,7 @@ export const english = {
     角色卡: 'Character card',
     '读取来源清单…': 'Loading sources…',
     '完整卡片读取失败，未扫描': 'Could not read the full card. Scan stopped.',
+    等待重试: 'Waiting to retry',
     重试: 'Retry',
     快速避雷: 'Quick scan',
     '重点抽查，最多两次请求，不自动转全量。':
@@ -348,8 +380,8 @@ export const english = {
     ' 次请求，累计输入上限 ': ' requests. Total input limit: ',
     ' 字符，输出上限 ': ' characters. Output limit: ',
     ' Token。首轮最多 ': ' tokens. First pass: up to ',
-    ' 输入字符。遇到疑点或回执异常时最多补查一次，最多 ':
-        ' input characters. Unclear findings or invalid responses may trigger one follow-up of up to ',
+    ' 输入字符。临时故障重试与疑点补查共用一次机会，最多 ':
+        ' input characters. Retries and follow-ups share one extra request of up to ',
     ' 输入字符。不会自动升级到全量。': ' input characters. No automatic full scan.',
     ' Token。一次发送所选角色文本、世界书和 Ruby 关联，脚本正文不发送。不拆分、不补查、不重试。大卡可能超出模型上下文或产生较高费用。':
         ' tokens. One request includes card text, lorebooks and Ruby references without script bodies. No splitting or retries. Large cards may be costly or exceed the context window.',
@@ -358,8 +390,8 @@ export const english = {
     '证据不足时自动转入全面审查，已计入上限，可能产生费用，仅本次授权。':
         'Insufficient evidence triggers a full review within this limit. Charges may apply. Consent covers this scan only.',
     '，单次补查最多 ': ', each follow-up up to ',
-    ' Token。补查包含关联内容，可能产生额外费用，仅本次授权。':
-        ' tokens. Follow-ups include linked content and may cost extra. Consent covers this scan only. ',
+    ' Token。临时故障或初审回执异常时，预算内最多重试两次。重试和关联补查可能产生额外费用，仅本次授权。':
+        ' tokens. Up to two retries within budget for temporary failures or invalid initial receipts. Retries and follow-ups may cost extra. Consent covers this scan only. ',
     '最后用笔记、相关片段和后台关联生成玩法与影响解析，最多追加一次，已计入上限。':
         'One final request for gameplay and impact analysis may use notes, excerpts and task links. It is included in the limit. ',
     '标签初筛后对最多 ': 'After screening, up to ',

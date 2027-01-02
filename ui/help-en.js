@@ -222,6 +222,26 @@ export const englishHelp = {
                 'Open the gear and test the current connection. For 401, check the key and model access. For 429, check quota and request rate. If only large cards time out, select fewer books.',
             ],
             [
+                'How do I pause or resume a deep review?',
+                'Pause waits for the current request. To resume, keep the same sources, rules, connection, model and report language. The saved card, lorebooks and background settings must still match. Confirm a new budget for each attempt. A request interrupted before a receipt arrived may be billed again.',
+            ],
+            [
+                'Can I close the panel?',
+                'This browser saves the latest deep review progress, verdicts and notes for your account for 7 days. Reopen the same address and confirm the budget to resume. Completing, discarding or starting another deep review clears the checkpoint, as does clearing site data. Quick and full scans do not save checkpoints.',
+            ],
+            [
+                'Can I retry just one step?',
+                'Review pending items only skips verified items. Resume deep review to fill missing entries or labels. With a complete verdict and saved notes, you can generate a missing guide separately. Closing stops in-flight requests but keeps saved progress.',
+            ],
+            [
+                'Why did the scan retry?',
+                'After a brief outage, Quick scan can retry if the original sample fits its second request. Deep review can retry twice and keeps verified entries in the current report. Full scan sends only once. Retries may cost extra. Check the request count under scope and usage.',
+            ],
+            [
+                'Why did follow-ups stop?',
+                'Deep review stops on an explicit refusal or after two consecutive follow-ups with no new verified evidence. Check which entries are missing. Timed-out requests may still incur charges. Starting again repeats the initial review.',
+            ],
+            [
                 'The scan missed a route',
                 'Check whether another lorebook contains the event. If all sources are selected, try Full scan or Deep review.',
             ],

@@ -40,24 +40,25 @@ export function host(getContext, fallback = legacyNames) {
             return structuredClone(book);
         },
     };
-    async function fresh(path, body) {
+    async function fresh(path, body, signal) {
         const response = await fetch('/api/' + path, {
             method: 'POST',
             headers: getContext().getRequestHeaders(),
             cache: 'no-store',
+            signal,
             body: JSON.stringify(body),
         });
         if (!response.ok) throw Error('无法核对来源');
         return response.json();
     }
     const revisionReader = {
-        async card(avatar) {
-            const json = await fresh('characters/get', { avatar_url: avatar });
+        async card(avatar, signal) {
+            const json = await fresh('characters/get', { avatar_url: avatar }, signal);
             if (!json?.data || json.avatar !== avatar) throw Error('角色来源不一致');
             return json.data;
         },
-        async book(name) {
-            const json = await fresh('worldinfo/get', { name });
+        async book(name, signal) {
+            const json = await fresh('worldinfo/get', { name }, signal);
             if (!json?.entries) throw Error('书目不可用');
             return json;
         },

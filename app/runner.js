@@ -43,18 +43,21 @@ export async function execute(tasks, signal, parallel = 2) {
 
 export function budget({ requests, chars, output }) {
     if (![requests, chars, output].every((n) => Number.isSafeInteger(n) && n > 0)) throw Error('预算无效');
-    const usage = { calls: 0, chars: 0, output: 0, inputTokens: 0, outputTokens: 0, missing: 0 };
+    const usage = { calls: 0, retries: 0, chars: 0, output: 0, inputTokens: 0, outputTokens: 0, missing: 0 };
+    function fits(length, limit, reserve = 0) {
+        return (
+            usage.calls + 1 + reserve <= requests &&
+            usage.chars + length <= chars &&
+            usage.output + limit <= output
+        );
+    }
     return {
         usage,
+        fits,
         charge(length, limit, reserve = 0) {
             if (![length, limit, reserve].every((v) => Number.isSafeInteger(v) && v >= 0))
                 throw Error('预算参数无效');
-            if (
-                usage.calls + 1 + reserve > requests ||
-                usage.chars + length > chars ||
-                usage.output + limit > output
-            )
-                throw Error('预算不足，检查未完成');
+            if (!fits(length, limit, reserve)) throw Error('预算不足，检查未完成');
             usage.calls++;
             usage.missing++;
             usage.chars += length;
@@ -94,10 +97,9 @@ export async function request(client, body, signal, timeout, stage) {
         return result;
     } catch (e) {
         signal.throwIfAborted();
-        if (combined.aborted || e?.name === 'TimeoutError') throw new RequestError('模型请求超时。');
-        if (e instanceof RequestError || e?.retryable) throw e;
-        if (e instanceof SyntaxError) throw new RequestError('接口返回的内容不是有效 JSON。');
-        throw new RequestError('模型请求失败，请检查网络和接口连接。');
+        if (combined.aborted || e?.name === 'TimeoutError')
+            throw new RequestError('模型请求超时。', 'timeout');
+        throw RequestError.transport(e);
     } finally {
         combined.removeEventListener('abort', cancel);
     }

@@ -1,8 +1,15 @@
-import { coveragePlan, coverageAnalysis } from './coverage.js';
-import { budget, request } from './runner.js';
+import { coveragePlan, coverageAnalysis, auditState } from './coverage.js';
+import { recovery } from './recovery.js';
+import { budget } from './runner.js';
 import { noteInstruction, notesFrom, insightPacket, readInsights } from '../domain/insights.js';
 
-const synthesis = { requests: 1, chars: 24000, output: 6144 };
+export const synthesis = Object.freeze({
+    only: 'insights',
+    mode: 'focused',
+    requests: 1,
+    chars: 24000,
+    output: 6144,
+});
 export function deepPlan(report) {
     const audit = coveragePlan(report, true);
     return {
@@ -15,20 +22,28 @@ export function deepPlan(report) {
 }
 
 export async function deepAnalysis(options) {
-    const { plan, signal, route, timeout, progress } = options;
-    let notes = [];
+    const { plan, progress } = options;
+    const checkpoint = options.checkpoint ?? auditState();
     const brief = {
         instruction: noteInstruction,
         collect(raw, spans) {
-            notes = notesFrom(raw, spans);
+            checkpoint.notes = notesFrom(raw, spans);
         },
     };
     const result = await coverageAnalysis({
         ...options,
+        checkpoint,
         plan: plan.audit,
         brief,
         progress: (stage, n) => progress(stage, n, plan.requests),
     });
+    return finishAudit(result, checkpoint, options);
+}
+
+// Keep the completed verdict separate from this attempt's usage and optional guide.
+// A cancelled request must leave the same validated audit available for recovery.
+export function finishAudit(result, checkpoint, options) {
+    const { notes } = checkpoint;
     if (!result.complete || !notes.length) {
         result.insights = {
             notice: result.complete
@@ -37,6 +52,22 @@ export async function deepAnalysis(options) {
         };
         return result;
     }
+    checkpoint.guideBase = { ...result };
+    if (options.plan.only === 'review') {
+        result.insights = { notice: '疑点复核已完成，可单独生成玩法解析。' };
+        return result;
+    }
+    return generateGuide(result, checkpoint, options);
+}
+
+export function resumeGuide(checkpoint, options) {
+    const result = { ...checkpoint.guideBase, usage: budget(synthesis).usage };
+    return generateGuide(result, checkpoint, options);
+}
+
+async function generateGuide(result, checkpoint, options) {
+    const { plan, signal, route, timeout = 240000, progress } = options;
+    const { notes } = checkpoint;
     const meter = budget(synthesis);
     try {
         const { messages, sources } = insightPacket(
@@ -46,11 +77,16 @@ export async function deepAnalysis(options) {
             synthesis.chars,
             route.reportLanguage,
         );
-        meter.charge(
-            messages.reduce((n, m) => n + m.content.length, 0),
-            synthesis.output,
-        );
-        progress('insights', result.usage.calls + 1, plan.requests);
+        // Synthesis has its own single authorized call, even after audit retries.
+        const session = recovery({
+            route,
+            signal,
+            timeout,
+            meter,
+            plan: synthesis,
+            beforeAttempt: options.beforeAttempt,
+            progress: (stage) => progress(stage, result.usage.calls + 1, plan.requests),
+        });
         const body = {
             model: route.model,
             temperature: 0,
@@ -58,12 +94,12 @@ export async function deepAnalysis(options) {
             messages,
             max_tokens: synthesis.output,
         };
-        const reply = await request(route.client, body, signal, timeout, 'insights');
-        meter.record(reply.usage, synthesis.output);
+        const reply = await session.send('insights', body);
         const choice = reply.choices?.[0];
         if (choice?.finish_reason !== 'stop' || choice.message.refusal) throw Error('解析未完成');
         const rules = new Map(result.findings.map((h) => [h.rule.id, h.rule.label]));
         result.insights = readInsights(JSON.parse(choice.message.content), sources, rules);
+        checkpoint.guideBase = null;
     } catch {
         signal.throwIfAborted();
         result.insights = { notice: '玩法解析未完成，原审查结果已保留。' };

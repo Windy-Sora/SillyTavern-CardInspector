@@ -73,13 +73,26 @@ export async function analyze({
     policy,
     progress = () => {},
     cache,
+    checkpoint,
+    beforeAttempt,
     parallel = 2,
     timeout = isDecision(plan.mode) || ['coverage', 'focused'].includes(plan.mode) ? 240000 : 90000,
 }) {
     if (isDecision(plan.mode))
         return decisionAnalysis({ report, plan, route, rules, signal, policy, progress, timeout });
     if (plan.mode === 'focused' && plan.audit)
-        return deepAnalysis({ report, plan, route, rules, signal, policy, progress, timeout });
+        return deepAnalysis({
+            report,
+            plan,
+            route,
+            rules,
+            signal,
+            policy,
+            progress,
+            timeout,
+            checkpoint,
+            beforeAttempt,
+        });
     if (['coverage', 'focused'].includes(plan.mode))
         return coverageAnalysis({ report, plan, route, rules, signal, policy, progress, timeout });
     const { index } = report;

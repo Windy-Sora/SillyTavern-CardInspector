@@ -1,3 +1,5 @@
+import { recovery, overviewReceipt } from './recovery.js';
+import { RequestError } from '../domain/request-error.js';
 import { reportInstruction } from '../domain/explanation.js';
 import { InspectionInputError, requireCompleteInput } from './inspection-input.js';
 import {
@@ -19,7 +21,7 @@ import {
 import { inventory, coverageMessages, validateRow, passages } from '../domain/coverage.js';
 import { assess } from '../domain/assessment.js';
 import { applyPolicy } from '../domain/policy.js';
-import { budget, request } from './runner.js';
+import { budget } from './runner.js';
 
 const FULL_OUTPUT = 32768;
 const FILL_OUTPUT = 16384;
@@ -54,18 +56,40 @@ export function coveragePlan(report, focused = false) {
     };
 }
 
+export function remainingReviews({ review }) {
+    const verified = new Set(review.verified);
+    return review.selected.filter((id) => !verified.has(id));
+}
+
+// An explicit review-only approval permits exactly one pass through pending IDs.
+export function reviewPlan(audit, state) {
+    const targets = remainingReviews(state);
+    if (!targets.length) throw new InspectionInputError('没有需要恢复的疑点复核。');
+    const requests = Math.ceil(targets.length / reviewBatchSize);
+    return {
+        ...audit,
+        only: 'review',
+        targets,
+        requests,
+        chars: Math.min(audit.chars, requests * 84000),
+        output: requests * audit.fill,
+    };
+}
+
 // Invalid or duplicated rows stay in the work queue. Never trust model-supplied totals.
-function accept(reply, targets, rules, done, repair, focused = false) {
+function readReceipt(reply) {
     const c = reply?.choices?.[0];
     if (c?.finish_reason !== 'stop' || c.message?.refusal) return;
-    let response;
     try {
-        response = JSON.parse(c.message.content);
+        return JSON.parse(c.message?.content);
     } catch {
         return;
     }
+}
+
+function accept(response, targets, rules, done, repair, focused = false) {
     const rows = response?.rows;
-    if (!Array.isArray(rows)) return response;
+    if (!Array.isArray(rows)) return;
     const unique = new Map();
     for (const row of rows) {
         if (Array.isArray(row)) unique.set(row[0], unique.has(row[0]) ? null : row);
@@ -79,7 +103,6 @@ function accept(reply, targets, rules, done, repair, focused = false) {
             /* Only this unit needs a new citation. */
         }
     }
-    return response;
 }
 
 function context(units, targets) {
@@ -92,6 +115,22 @@ function context(units, targets) {
     return units.filter((u) => ids.has(u.id) || u.data.fields?.some(([field]) => field === 'description'));
 }
 
+// Bound to one immutable scan. Findings retain fragment identity, so the owner
+// must keep the original report and plan together for the life of a checkpoint.
+export function auditState() {
+    return {
+        done: new Map(),
+        initial: 0,
+        verdict: null,
+        globalHits: [],
+        truncated: new Set(),
+        review: { selected: [], verified: [], changes: [], disagreements: [] },
+        rulesRepaired: false,
+        notes: [],
+        guideBase: null,
+    };
+}
+
 export async function coverageAnalysis({
     report,
     plan,
@@ -102,18 +141,32 @@ export async function coverageAnalysis({
     policy,
     timeout = 240000,
     brief,
+    checkpoint = auditState(),
+    beforeAttempt,
 }) {
     const { units } = plan,
         meter = budget(plan),
-        done = new Map(),
+        { done, review, globalHits, truncated } = checkpoint,
         gaps = [...report.gaps];
     const missing = () => units.filter((u) => !done.has(u.id));
-    let initial = 0;
-    const review = { selected: [], verified: [], changes: [], disagreements: [] };
+
     const focused = plan.mode === 'focused';
-    let verdict;
-    const globalHits = [];
-    const truncated = new Set();
+    const reviewOnly = plan.only === 'review';
+    const session = recovery({
+        route,
+        signal,
+        timeout,
+        progress,
+        meter,
+        plan,
+        retries: reviewOnly ? 0 : 2,
+        beforeAttempt,
+    });
+    let stopped = false;
+    // A damaged global receipt need not invalidate independently verified rows.
+    // Repair just the global labels under the next explicit authorization.
+    const repairGlobal = checkpoint.initial > 0 && !checkpoint.verdict;
+
     const fillMaterial = focused ? fillContext : context;
     const fits = (material) =>
         JSON.stringify(focused ? passages(material).materials : material.map((u) => u.data)).length <= 72000;
@@ -126,8 +179,6 @@ export async function coverageAnalysis({
         const max = first ? plan.first : Math.min(plan.fill, plan.output - meter.usage.output);
         if (max < 1024) throw Error('输出预算不足，检查未完成');
 
-        meter.charge(length, max);
-        progress(stage, meter.usage.calls, plan.requests);
         const body = { model: route.model, temperature: 0, stream: false, messages, max_tokens: max };
         if (route.thinking) {
             // Large overviews reserve space for the checklist. A failed repair must not affect siblings.
@@ -135,9 +186,7 @@ export async function coverageAnalysis({
                 first || !targets.length ? length <= 90000 : !targets.every((t) => truncated.has(t.id));
             body.thinking = { type: think ? 'enabled' : 'disabled' };
         }
-        const reply = await request(route.client, body, signal, timeout, stage);
-        meter.record(reply.usage, max);
-        return reply;
+        return session.send(stage, body, { validate: first && focused ? overviewReceipt : undefined });
     }
     async function send(material, targets, first, second = null) {
         const repair = first && !focused ? null : (second ?? passages(material));
@@ -155,13 +204,16 @@ export async function coverageAnalysis({
                 else truncated.delete(t.id);
             }
         }
+        const response = first && focused ? reply : readReceipt(reply);
         if (!second) {
-            const response = accept(reply, targets, rules, done, repair, focused);
+            const before = done.size;
+            accept(response, targets, rules, done, repair, focused);
+            if (!first) session.stalled(done.size > before);
             if (focused && first) {
                 brief?.collect(response?.notes, repair.spans);
                 try {
-                    verdict = auditVerdict(response, repair, rules);
-                    globalHits.push(...verdict.findings);
+                    checkpoint.verdict = auditVerdict(response, repair, rules);
+                    globalHits.push(...checkpoint.verdict.findings);
                 } catch {
                     gaps.push('全局判定或引用无效，已保留逐项证据');
                 }
@@ -169,7 +221,8 @@ export async function coverageAnalysis({
             return;
         }
         const verified = new Map();
-        accept(reply, targets, rules, verified, repair, true);
+        accept(response, targets, rules, verified, repair, true);
+        session.stalled(verified.size > 0);
         for (const [id, next] of verified) {
             const prev = done.get(id);
             const merged = combineReview(prev, next);
@@ -185,9 +238,11 @@ export async function coverageAnalysis({
             done.set(id, merged);
         }
     }
-    try {
-        await send(units, units, true);
-        initial = done.size;
+    async function completeRows() {
+        if (!checkpoint.verdict && !repairGlobal) {
+            await send(units, units, true);
+            checkpoint.initial = done.size;
+        }
         for (const size of [6, 2, 1]) {
             const todo = missing()
                 .filter((u) => u.sources.length)
@@ -206,45 +261,65 @@ export async function coverageAnalysis({
                 if (fits(material)) await send(material, targets, false);
             }
         }
-        if (focused) {
+    }
+    async function reviewPending() {
+        if (!reviewOnly) {
             const candidates = reviewQueue(units, done, globalHits);
-            const queue = candidates.slice(0, plan.reviewLimit);
-            review.skipped = candidates.length - queue.length;
-            review.selected = queue.map((u) => u.id);
-            while (queue.length) {
-                signal.throwIfAborted();
-                const targets = queue.splice(0, reviewBatchSize);
-                await send([], targets, false, reviewContext(units, targets, done));
-            }
-            // Repack failed citations, then isolate at most one batch of remaining
-            // failures. Never spend a retry slot on a previously verified target.
-            const selected = candidates.slice(0, review.selected.length);
-            const failedBatch = () =>
-                selected.filter((u) => !review.verified.includes(u.id)).slice(0, reviewBatchSize);
-            const retry = failedBatch();
-            if (retry.length && meter.usage.calls < plan.requests) {
-                signal.throwIfAborted();
-                await send([], retry, false, reviewContext(units, retry));
-                if (selected.length > reviewBatchSize) {
-                    for (const target of failedBatch()) {
-                        if (meter.usage.calls >= plan.requests) break;
-                        signal.throwIfAborted();
-                        await send([], [target], false, reviewContext(units, [target]));
-                    }
+            // A confirmed review can change priority. Preserve its original slot
+            // and never re-enqueue a target that has already passed validation.
+            const selectedIds = new Set(review.selected);
+            for (const u of candidates) if (selectedIds.size < plan.reviewLimit) selectedIds.add(u.id);
+            review.selected = [...selectedIds];
+            review.skipped = candidates.filter((u) => !selectedIds.has(u.id)).length;
+        }
+        const byId = new Map(units.map((u) => [u.id, u]));
+        const selected = review.selected.map((id) => byId.get(id));
+        const queue = (reviewOnly ? plan.targets : remainingReviews(checkpoint)).map((id) => byId.get(id));
+        while (queue.length) {
+            signal.throwIfAborted();
+            const targets = queue.splice(0, reviewBatchSize);
+            await send([], targets, false, reviewContext(units, targets, done));
+        }
+        if (reviewOnly) return;
+        // Repack failed citations, then isolate at most one batch of remaining
+        // failures. Never spend a retry slot on a previously verified target.
+
+        const failedBatch = () =>
+            selected.filter((u) => !review.verified.includes(u.id)).slice(0, reviewBatchSize);
+        const retry = failedBatch();
+        if (retry.length && meter.usage.calls < plan.requests) {
+            signal.throwIfAborted();
+            await send([], retry, false, reviewContext(units, retry));
+            if (selected.length > reviewBatchSize) {
+                for (const target of failedBatch()) {
+                    if (meter.usage.calls >= plan.requests) break;
+                    signal.throwIfAborted();
+                    await send([], [target], false, reviewContext(units, [target]));
                 }
             }
         }
+    }
+    try {
+        if (!reviewOnly) await completeRows();
+        if (focused) await reviewPending();
     } catch (e) {
         signal.throwIfAborted();
+        stopped = true;
         gaps.push(e.message);
     }
     signal.throwIfAborted();
     if (review.selected.length !== review.verified.length) gaps.push('部分疑点复核未通过，已保留初审证据');
     const remaining = missing().map((u) => u.id);
     if (remaining.length) gaps.push('仍有 ' + remaining.length + ' 项证据未验证');
-    if (verdict) {
-        const missing = missingRules(rules, verdict, auditEvidence(globalHits, done.values()));
-        if (missing.length) {
+    const { verdict, initial } = checkpoint;
+    if ((verdict || repairGlobal) && !stopped && !checkpoint.rulesRepaired) {
+        const missing = repairGlobal
+            ? rules
+            : missingRules(rules, verdict, auditEvidence(globalHits, done.values()));
+        if (missing.length && reviewOnly) {
+            review.ruleRetry = missing.map((r) => r.id);
+            gaps.push('全局标签核对未完成，保留已验证证据');
+        } else if (missing.length) {
             review.ruleRetry = missing.map((r) => r.id);
             try {
                 signal.throwIfAborted();
@@ -252,8 +327,10 @@ export async function coverageAnalysis({
                     ask(messages, 'fill'),
                 );
                 globalHits.push(...repaired);
-            } catch {
+                checkpoint.rulesRepaired = true;
+            } catch (error) {
                 signal.throwIfAborted();
+                if (error instanceof RequestError) gaps.push(error.message);
                 gaps.push('全局标签核对未完成，保留已验证证据');
             }
         }
@@ -288,7 +365,7 @@ export async function coverageAnalysis({
     return applyPolicy(
         {
             ...result,
-            coverage: { initial, remaining, rows, ...(focused ? { review } : {}) },
+            coverage: { initial, remaining, rows, ...(focused ? { review: structuredClone(review) } : {}) },
             reviewed: done.size,
             usage: meter.usage,
             reasons: [],

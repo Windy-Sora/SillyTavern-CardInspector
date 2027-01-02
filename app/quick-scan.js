@@ -5,7 +5,8 @@ import { RequestError } from '../domain/request-error.js';
 import { readQuickReply, quickResult, mergeReceipts, markIncomplete } from '../domain/quick-receipt.js';
 import { decisionMessages } from '../domain/decision.js';
 import { assess, verdictFor } from '../domain/assessment.js';
-import { budget, request } from './runner.js';
+import { recovery } from './recovery.js';
+import { budget } from './runner.js';
 
 // Bound serialized request characters and generated tokens independently of card size.
 const initial = { chars: 20000, output: 4096 };
@@ -137,12 +138,10 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
         decision: { mode: 'avoid', failed: true },
     });
     if (!job) return fail('材料为空或所选规则超过快速预算，未发起请求。');
+    const session = recovery({ route, signal, timeout, progress, meter, plan, retries: 1 });
     async function send(input, limit, stage) {
-        signal.throwIfAborted();
-        meter.charge(input.length, limit.output);
-        progress(stage, meter.usage.calls, plan.requests);
-        const reply = await request(
-            route.client,
+        const reply = await session.send(
+            stage,
             {
                 model: route.model,
                 messages: input.messages,
@@ -150,11 +149,8 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
                 stream: false,
                 max_tokens: limit.output,
             },
-            signal,
-            timeout,
-            stage,
+            { retryOutput: input.length <= review.chars ? review.output : 0 },
         );
-        meter.record(reply?.usage, limit.output);
         return readQuickReply(reply, input.packet, input.rules);
     }
     let first;
@@ -166,6 +162,7 @@ export async function quickAnalysis({ report, plan, route, rules, signal, policy
     }
     let result = quickResult(first, job, report, policy);
     result.usage = meter.usage;
+    if (meter.usage.calls >= plan.requests) return result;
     if (result.decision.failed) {
         const fix = !report.inputErrors?.length && correction(job, first, route.reportLanguage);
         if (!fix) return result;

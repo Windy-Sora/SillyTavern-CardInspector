@@ -159,6 +159,11 @@ export function modelHost(context, load = savedKeys, send = fetch) {
                 thinking: fields.chat_completion_source === 'deepseek',
                 model: route.model,
                 // In-memory identity only, never log or persist connection settings.
+                resumeIdentity: JSON.stringify([
+                    choice,
+                    route.format,
+                    { ...fields, proxy_password: undefined },
+                ]),
                 identity: secret ? 'preview' : JSON.stringify([choice, route.model, route.format, fields]),
                 async client(body, signal) {
                     const res = await send('/api/backends/chat-completions/generate', {
@@ -167,20 +172,23 @@ export function modelHost(context, load = savedKeys, send = fetch) {
                         body: JSON.stringify(requestPayload(body, route)),
                         signal,
                     });
+                    const retryAfter = res.headers?.get?.('retry-after');
                     if (!res.ok) {
-                        const error = RequestError.http(res.status);
-                        error.retryable = [429, 502, 503, 504].includes(res.status);
-                        const header = res.headers?.get?.('retry-after');
-                        const seconds =
-                            header && !Number.isFinite(Number(header))
-                                ? (Date.parse(header) - Date.now()) / 1000
-                                : Number(header);
-                        if (seconds > 5) error.retryable = false;
-                        else if (seconds > 0) error.delay = seconds * 1000;
-                        throw error;
+                        // Some proxies report exhausted credit as HTTP 429. Do not retry known hard errors.
+                        if (res.status === 429) {
+                            let data;
+                            try {
+                                data = await res.json();
+                            } catch {
+                                /* A gateway can return a non-JSON error page. */
+                            }
+                            const error = RequestError.provider(data, retryAfter);
+                            if (error.kind !== 'provider') throw error;
+                        }
+                        throw RequestError.http(res.status, retryAfter);
                     }
                     const data = await res.json();
-                    if (data?.error) throw new RequestError('模型接口拒绝了请求，请检查密钥、模型和额度。');
+                    if (data?.error || data?.quota_error) throw RequestError.provider(data, retryAfter);
                     const choice = data?.choices?.[0];
                     if (choice) {
                         const stop =

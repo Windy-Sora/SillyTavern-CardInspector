@@ -1,3 +1,4 @@
+import { recoveryButtons } from './recovery-controls.js';
 import { reportCopy } from './report-copy.js';
 import { tr, reportLanguageChoice, setReportLanguage } from './locale.js';
 import { insightView } from './insights.js';
@@ -297,6 +298,7 @@ function diagnostics(copyText, root, result, report, at, riskLabels) {
             el(
                 'p',
                 copyText.requests(u.calls) +
+                    (u.retries ? t('其中重试 ') + u.retries + ' · ' : '') +
                     (u.missing ? t('用量不完整') : u.inputTokens + u.outputTokens + t(' Token')) +
                     (result.reasons?.length
                         ? t(' · 复核依据 ') + result.reasons.map(copyText.notice).join(t('、'))
@@ -330,7 +332,18 @@ export function summary(
     root,
     result,
     report,
-    { back, repair, deep, fullCheck, onlyLikes = false, riskLabels, strictness = 'standard' },
+    {
+        back,
+        repair,
+        deep,
+        fullCheck,
+        resume,
+        storageFailed,
+        pending,
+        onlyLikes = false,
+        riskLabels,
+        strictness = 'standard',
+    },
 ) {
     const copyText = reportCopy(result.reportLanguage);
     const { t } = copyText;
@@ -343,6 +356,10 @@ export function summary(
     heading.tabIndex = -1;
     hero.append(row(heading, helpButton('report')));
     if (onlyLikes) hero.append(el('div', t('本次只查喜好，未进行避雷判断。')));
+    if (result.previousCalls)
+        hero.append(
+            el('small', t('本次复用已核实条目 ') + result.reused + t(' · 此前请求 ') + result.previousCalls),
+        );
     if (events.length) {
         const labels = new Set(result.findings.map((h) => h.rule.id));
         hero.append(el('div', copyText.stats(labels.size, events.length)));
@@ -356,6 +373,9 @@ export function summary(
     if (result.insights) root.append(insightView(result.insights, at, copyText));
     if (result.errors.length)
         root.append(el('p', result.errors.map(copyText.notice).join(' · '), 'ci-warning'));
+    if (storageFailed)
+        root.append(el('p', t('浏览器存储异常，断点可能未保存或清除。请先保留此页面。'), 'ci-warning'));
+    if (resume) root.append(...recoveryButtons(pending, resume, t));
     const list = el('div', '', 'ci-findings');
     let n = 0;
     const more = button(t('查看更多位置'), next);
@@ -388,7 +408,7 @@ export function summary(
     const dialog = root.closest('.ci-main-scroll, dialog');
     if (dialog) dialog.scrollTop = 0;
 }
-export function consent(root, title, plan, signal) {
+export function consent(root, title, plan, signal, pending, resume = false) {
     return new Promise((resolve) => {
         const stop = () => resolve(false);
         signal.addEventListener('abort', stop, { once: true });
@@ -406,9 +426,59 @@ export function consent(root, title, plan, signal) {
             setReportLanguage,
         );
         language.setAttribute('aria-label', tr('报告语言'));
+        if (plan.only) {
+            root.replaceChildren(
+                el(
+                    'h3',
+                    plan.only === 'review'
+                        ? tr('仅复核剩余疑点 · ') + plan.targets.length
+                        : tr('单独生成玩法解析'),
+                ),
+                el('p', title),
+                row(el('span', tr('报告语言')), language),
+                el(
+                    'p',
+                    plan.only === 'review'
+                        ? tr('只发送剩余疑点和相关上下文，跳过条目补查和玩法解析。')
+                        : tr('根据已核实的笔记和审查结果生成解析，保留原判定。'),
+                ),
+                el(
+                    'p',
+                    tr('最多请求 ') +
+                        plan.requests +
+                        tr(' 次，输入上限 ') +
+                        plan.chars +
+                        tr(' 字符，输出上限 ') +
+                        plan.output +
+                        ' Token',
+                ),
+                el('small', tr('本次不自动重试。上次未收到回执的请求可能重复计费。')),
+                row(
+                    button(tr('确认发送'), () => answer(true), 'ci-primary'),
+                    button(tr('取消'), () => answer(false)),
+                ),
+            );
+            return;
+        }
         root.replaceChildren(
             el('h3', tr('确认 AI 检查')),
             el('p', title),
+            ...(pending
+                ? [
+                      el(
+                          'p',
+                          resume
+                              ? tr('复用已核实条目 ') +
+                                    pending.verified +
+                                    '/' +
+                                    pending.total +
+                                    tr(' · 此前请求 ') +
+                                    pending.calls +
+                                    tr('。以下是本次续查的新预算。未收到回执的请求可能再次计费。')
+                              : tr('确认新深度审查将替换当前断点。'),
+                      ),
+                  ]
+                : []),
             row(el('span', tr('报告语言')), language),
             el(
                 'p',
@@ -428,7 +498,7 @@ export function consent(root, title, plan, signal) {
                           (plan.mode === 'avoid'
                               ? tr(' Token。首轮最多 ') +
                                 plan.sampleChars +
-                                tr(' 输入字符。遇到疑点或回执异常时最多补查一次，最多 ') +
+                                tr(' 输入字符。临时故障重试与疑点补查共用一次机会，最多 ') +
                                 plan.reviewChars +
                                 tr(' 输入字符。不会自动升级到全量。')
                               : plan.mode === 'oneshot'
@@ -448,7 +518,9 @@ export function consent(root, title, plan, signal) {
                                       plan.first +
                                       tr('，单次补查最多 ') +
                                       plan.fill +
-                                      tr(' Token。补查包含关联内容，可能产生额外费用，仅本次授权。') +
+                                      tr(
+                                          ' Token。临时故障或初审回执异常时，预算内最多重试两次。重试和关联补查可能产生额外费用，仅本次授权。',
+                                      ) +
                                       (plan.audit
                                           ? tr(
                                                 '最后用笔记、相关片段和后台关联生成玩法与影响解析，最多追加一次，已计入上限。',

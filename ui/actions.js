@@ -1,3 +1,4 @@
+import { attemptPlan } from '../app/deep-session.js';
 import { reportCopy } from './report-copy.js';
 import { tr, reportLocale } from './locale.js';
 import { reviewer } from '../app/review.js';
@@ -27,7 +28,7 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                 );
         }
     };
-    async function run(mode) {
+    async function run(mode, resume = false, only) {
         const indexed = [
             'avoid',
             'oneshot',
@@ -45,25 +46,36 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
         const status = el('p');
         root.replaceChildren(status, button(tr('取消'), back));
         try {
-            const report = await scan(
-                reader,
-                { ...selection(), deep, indexed, mode },
-                rules,
+            const chosen = selection();
+            const onSource = (i, n) => {
+                status.textContent = tr('正在检查来源 ') + (i + 1) + ' / ' + n;
+            };
+            const sessions = mode === 'focused' ? ai.sessions : null;
+            const options = {
+                selection: chosen,
+                reader: revision.revisionReader,
                 signal,
-                (i, n) => {
-                    status.textContent = tr('正在检查来源 ') + (i + 1) + ' / ' + n;
-                },
-            );
+                rules,
+                policy: ai.policy,
+                strictness: ai.strictness,
+                progress: onSource,
+            };
+            if (sessions && unavailable) throw new InspectionInputError('无法核对已保存的材料，未发起请求。');
+            const job = sessions ? await sessions.prepare(options, resume) : null;
+            const report =
+                job?.report ??
+                (await scan(reader, { ...chosen, deep, indexed, mode }, rules, signal, onSource));
             if (unavailable) missingInput(report, tr('部分书目不可用，扫描仅覆盖确认清单'));
             if (signal.aborted) return;
             if (indexed || mode === 'full') {
                 async function layered() {
-                    const plan = analysisPlan(report, mode);
+                    const plan = job ? attemptPlan(job, only) : analysisPlan(report, mode);
                     const route = await ai.resolve();
                     if (signal.aborted) return;
-                    const allowed = await consent(root, route.title, plan, signal);
+                    const allowed = await consent(root, route.title, plan, signal, sessions?.info(), resume);
                     if (signal.aborted || !allowed) return;
                     const stages = {
+                        retry: tr('等待重试'),
                         probe: tr('核对所选标签'),
                         repair: tr('补查回执与引用'),
                         oneshot: tr('全量一次提交'),
@@ -79,22 +91,43 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                         judge: tr('合并证据并裁决'),
                         review: tr('复核争议'),
                     };
-                    root.replaceChildren(status, button(tr('取消'), back));
+                    let pausing = false;
+                    const pause = button(tr('暂停'), () => {
+                        pausing = true;
+                        pause.disabled = true;
+                        status.textContent = tr('正在暂停，等待当前请求结束…');
+                    });
+                    const cancel = button(sessions ? tr('取消并清除断点') : tr('取消'), () => {
+                        sessions?.discard();
+                        back();
+                    });
+                    root.replaceChildren(status, ...(sessions ? [pause] : []), cancel);
                     const language = reportLocale();
-                    const result = await analyze({
+                    const request = {
+                        only: plan.only,
+                        ...options,
                         report,
-                        rules,
                         plan,
-                        policy: ai.policy,
                         cache: ai.cache,
                         route: { ...route, reportLanguage: language },
-                        signal,
-                        progress: (stage, i, n) => {
+                        paused: () => pausing,
+                        progress: (stage, i, n, verified) => {
+                            if (pausing) return;
                             status.textContent =
-                                stages[stage] + tr(' · 第 ') + i + tr(' 次请求（上限 ') + n + tr('）');
+                                stages[stage] +
+                                tr(' · 第 ') +
+                                i +
+                                tr(' 次请求（上限 ') +
+                                n +
+                                tr('）') +
+                                (verified
+                                    ? ' · ' + verified.verified + '/' + verified.total + tr(' 项已核实')
+                                    : '');
                         },
-                    });
-                    return { ...result, reportLanguage: language };
+                    };
+                    if (job) status.textContent = tr('正在核对已保存的材料…');
+                    const result = job ? await sessions.run(job, request) : await analyze(request);
+                    return result && { ...result, reportLanguage: language };
                 }
                 const result = indexed
                     ? await layered()
@@ -114,6 +147,9 @@ export function actions({ root, reader, rules, signal, back, revision, ai, selec
                 if (!result) return back();
                 const render = () =>
                     summary(root, result, report, {
+                        storageFailed: sessions?.storageFailed?.(),
+                        pending: sessions?.info(),
+                        resume: sessions?.info() ? (stage) => run('focused', true, stage) : null,
                         onlyLikes: !risks.length,
                         riskLabels: new Set(risks.map((rule) => rule.label)),
                         strictness: ai.strictness,

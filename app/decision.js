@@ -4,7 +4,9 @@ import { quickPlan, quickAnalysis } from './quick-scan.js';
 import { assess } from '../domain/assessment.js';
 import { coverageAnalysis, coveragePlan } from './coverage.js';
 import { decisionPacket, decisionMessages, decide, byCategory } from '../domain/decision.js';
-import { budget, request } from './runner.js';
+import { recovery } from './recovery.js';
+import { RequestError } from '../domain/request-error.js';
+import { budget } from './runner.js';
 
 export function decisionPlan(report, mode) {
     if (mode === 'avoid') return quickPlan(report);
@@ -65,9 +67,9 @@ export async function decisionAnalysis({
     let result;
     if (size <= plan.probe.chars && packet.spans.size) {
         signal.throwIfAborted();
-        meter.charge(size, plan.probe.output);
+
         const stage = single ? 'oneshot' : 'probe';
-        progress(stage, 1, plan.requests);
+
         const body = {
             model: route.model,
             messages,
@@ -77,13 +79,14 @@ export async function decisionAnalysis({
         };
         let reply;
         try {
-            reply = await request(route.client, body, signal, timeout, stage);
+            reply = await recovery({ route, signal, timeout, progress, meter, plan }).send(stage, body);
         } catch (error) {
             signal.throwIfAborted();
             if (!single) throw error;
+            if (error instanceof RequestError) return incomplete(error.message);
             return incomplete('全量请求失败，请检查模型上下文容量、接口或超时设置。未自动重试。');
         }
-        meter.record(reply?.usage, plan.probe.output);
+
         if (single && reply?.choices?.[0]?.finish_reason === 'length')
             return incomplete('模型返回被截断，未自动补发。');
         // Malformed model output can trigger a validated audit, never a clean decision.
